@@ -9,6 +9,14 @@ pub enum Channel {
     Email,
 }
 
+impl Channel {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Email => "email",
+        }
+    }
+}
+
 #[model]
 pub struct Subscription {
     pub id: i64,

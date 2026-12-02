@@ -1,6 +1,5 @@
-use laravel::model::create;
+use laravel::db::{self, values};
 use laravel::queue::Queueable;
-use laravel::time::Timestamp;
 use laravel::workflow::{Run, workflow};
 
 use crate::jobs::DeliverNotification;
@@ -41,30 +40,28 @@ impl IncidentUpdateFanOut {
 
         let mut created = 0;
 
-        for subscription in subscriptions {
-            let key = format!("incident-update:{}:subscription:{}", self.update_id, subscription.id);
+        for chunk in subscriptions.chunks(500) {
+            let now = laravel::now();
 
-            let exists = Delivery::query()
-                .filter(Delivery::idempotency_key.eq(&key))
-                .exists()
-                .await?;
+            let rows: Vec<_> = chunk
+                .iter()
+                .map(|subscription| {
+                    values! {
+                        subscription_id: subscription.id,
+                        incident_update_id: self.update_id,
+                        channel: subscription.channel.as_str(),
+                        status: DeliveryStatus::Pending.as_str(),
+                        idempotency_key: format!(
+                            "incident-update:{}:subscription:{}",
+                            self.update_id, subscription.id
+                        ),
+                        created_at: now.clone(),
+                        updated_at: now.clone(),
+                    }
+                })
+                .collect();
 
-            if exists {
-                continue;
-            }
-
-            create!(Delivery {
-                subscription_id: subscription.id,
-                incident_update_id: self.update_id,
-                channel: subscription.channel,
-                status: DeliveryStatus::Pending,
-                idempotency_key: key,
-                error: None::<String>,
-                sent_at: None::<Timestamp>,
-            })
-            .await?;
-
-            created += 1;
+            created += db::table("deliveries").insert_or_ignore(rows).await? as usize;
         }
 
         Ok(created)

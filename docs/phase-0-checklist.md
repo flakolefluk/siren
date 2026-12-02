@@ -38,17 +38,19 @@ This checklist turns [`phase-0-spike.md`](phase-0-spike.md) into concrete, runna
 - [x] Durable incident lifecycle workflow (`incidents.lifecycle`) with 30-minute and 24-hour sleeps
 - [x] Postmortem approval wait with typed token, 7-day timeout, and escalation
 - [x] Duplicate start protection and duplicate resume no-op
-- [x] Idempotent delivery creation (`incident-update:{id}:subscription:{id}`)
+- [x] Idempotent delivery creation (`incident-update:{id}:subscription:{id}`) with chunked bulk inserts
 - [x] Queued delivery job with retries/backoff on the `notifications` queue
+- [x] Provider idempotency header on every delivery (`Idempotency-Key: delivery:{id}`)
 - [x] Email delivery through the `log` mailer (Resend-ready)
 - [x] Subscriber verification check before sending
 - [x] Tenant-scoped fan-out (a subscriber only receives their team's updates)
-- [x] Tests: 15 passing (`cargo test`)
+- [x] 10k load-test subscriber seeder (`spike:seed-subscribers`)
+- [x] Tests: 16 passing (`cargo test`)
 
 ### Evidence
 
 ```text
-cargo test                       15 passed
+cargo test                       16 passed
 npm run types:check              passed
 npm run check                    passed (12 files formatted, 5 files linted)
 cargo fmt --check                passed
@@ -94,6 +96,33 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 # run sleeping for the 24h postmortem grace period
 ```
 
+10k fan-out, database queue:
+
+```text
+laravel spike:seed-subscribers siren --count=10000
+# Team `siren` has 10000 load-test subscribers and 10003 subscriptions (3.65s)
+
+laravel incidents:declare siren "Load test incident" --impact major
+laravel incidents:update 3 identified "Fan-out to ten thousand subscribers."
+laravel queue:work --queue=default --stop-when-empty
+# prepared incident update deliveries update_id=2 deliveries=10003
+# workflow incidents.update-fanout  736.0ms
+
+laravel queue:work --queue=notifications --stop-when-empty
+# 10,003 deliveries sent
+# real 91.09s
+# failed_jobs: 0
+```
+
+10k fan-out, Redis queue (`QUEUE_CONNECTION=redis`, Redis DB 5):
+
+```text
+# prepared incident update deliveries update_id=3 deliveries=10003
+# workflow incidents.update-fanout  642.5ms
+# real 58.33s to send 10,003 deliveries
+# failed_jobs: 0
+```
+
 ---
 
 ## 2. Experiment status
@@ -102,8 +131,8 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 | --- | --- | --- | --- |
 | E1 | Build and iteration speed | **Partial** | Incremental dev build `0.23s`; release build `2m09s`; release binary `62 MB`; disk after release build `4.1 GB free` |
 | E2 | Public page throughput | **Partial** | Local `ab` after snapshot caching: 5,000 requests, 50 concurrent, **3,006 req/s**, p95 **23 ms**, p99 **27 ms**, 0 failures; RSS ~56 MB. Also 10,000 requests at 100 concurrent: 2,780 req/s, p95 66 ms. Needs Laravel Cloud 1k/5k sustained run and ETag |
-| E3 | Workflow crash semantics | **Partial** | Lifecycle workflow sleeps/waits; 5 tests prove no step replay across advances, duplicate start returns existing, duplicate resume is `NotFound`, 7-day timeout escalates; real DB worker resumed after manual wake with `alert responders` still `tries=1`. Still need a true `kill -9` between external effect and checkpoint, plus `workflow::current_step().key()` idempotency test |
-| E4 | 10k fan-out | **Partial** | 3 subscribers end-to-end; need 10k seeded deliveries and database/Redis/SQS comparison |
+| E3 | Workflow crash semantics | **Partial** | Lifecycle workflow sleeps/waits; 5 tests prove no step replay across advances, duplicate start returns existing, duplicate resume is `NotFound`, 7-day timeout escalates; real DB worker resumed after manual wake with `alert responders` still `tries=1`; delivery job is idempotent on retry and sends `Idempotency-Key: delivery:{id}`. Still need a true `kill -9` between an external effect and its checkpoint |
+| E4 | 10k fan-out | **Done locally** | 10,003 deliveries: database queue prepared + enqueued in **736 ms**, sent in **91.09 s** (~110/s); Redis queue **642.5 ms**, **58.33 s** (~172/s). One worker, log mailer, 0 failed jobs. Still need SQS/Cloud and concurrency 4/8/16 |
 | E5 | Realtime | **Not started** | Needs `reverb` feature, Echo client, 1k connections, SSE fallback |
 | E6 | Search | **Not started** | Needs `search` feature, pgvector, 10k incidents, embedder |
 | E7 | Deploy/observe | **Not started** | Needs Laravel Cloud preview env, `/up`, OTLP, scale-to-zero |
@@ -124,12 +153,18 @@ docker run -d --name siren-postgres \
   -v siren-postgres-data:/var/lib/postgresql/data \
   postgres:17-alpine
 
+# Redis for the queue comparison
+docker run -d --name siren-redis -p 6380:6379 redis:7-alpine
+
 export PATH="$HOME/.cargo/bin:$HOME/.laravel/bin:$PATH"
 cd siren
 
 laravel migrate
 laravel db:seed
 npm run build
+
+# 10k load-test subscribers
+laravel spike:seed-subscribers siren --count=10000
 
 # Web + queue + Vite
 laravel dev
@@ -175,10 +210,11 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 
 ### E4 — 10k fan-out
 
-- [ ] Seed 10,000 subscribers/subscriptions/deliveries.
-- [ ] Run with `database`, `redis` (port 6380), and SQS/Cloud queues.
-- [ ] Measure enqueue time, delivery p95, oldest job age, duplicates, failure recovery.
-- [ ] Tune worker concurrency 4/8/16.
+- [x] Seed 10,000 subscribers/subscriptions.
+- [x] Run with `database` and `redis` (port 6380) queues.
+- [ ] Run with SQS/Cloud queues.
+- [x] Measure enqueue time, send time, duplicates, failure count.
+- [ ] Tune worker concurrency 4/8/16 and measure delivery p95.
 
 ### E5 — Realtime
 
@@ -227,7 +263,8 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 ## 5. Known caveats from this slice
 
 - The public page snapshot is cached for 10 seconds; `ETag`/`Last-Modified` are not implemented yet.
-- The fan-out workflow uses one `create!` per subscription; bulk insert is required for 10k.
+- The 10k benchmark used one worker and the `log` mailer; real email provider throughput will differ.
+- SQS/Cloud queues and worker concurrency 4/8/16 are not measured yet.
 - Email uses the `log` mailer; Resend needs a verified domain and API key.
 - The workflow is triggered by a console action, not an authenticated HTTP handler yet.
 - No policies/auth yet; tenant scoping is enforced in the fan-out query and public route.
@@ -238,6 +275,6 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 
 ## 6. Next immediate action
 
-1. Deploy to Laravel Cloud and run E2 at 1k/5k sustained load.
-2. Add a true `kill -9` workflow test between an external effect and its checkpoint, using `workflow::current_step().key()`.
-3. Seed 10k subscribers and run E4 across database/Redis/SQS queues.
+1. Add a true `kill -9` workflow test between an external effect and its checkpoint, using `workflow::current_step().key()`.
+2. Run 10k fan-out on SQS/Cloud with worker concurrency 4/8/16.
+3. Deploy to Laravel Cloud and run E2 at 1k/5k sustained load.

@@ -37,7 +37,9 @@ impl DeliverNotification {
             .send(
                 Message::new()
                     .subject(format!("{}: {:?}", incident.title, update.status))
-                    .text(format!("{}\n\n{}", incident.title, update.body)),
+                    .text(format!("{}\n\n{}", incident.title, update.body))
+                    // Stable across retries so a provider can deduplicate.
+                    .header("Idempotency-Key", format!("delivery:{}", delivery.id)),
             )
             .await?;
 

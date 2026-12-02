@@ -15,7 +15,8 @@ This is a **spike**, not the production app. It exists to validate framework beh
 - Durable fan-out workflow with idempotent delivery rows
 - Durable incident lifecycle workflow with sleeps, postmortem approval, and timeout escalation
 - Queued email delivery with retries and backoff
-- 15 passing tests
+- 10k load-test subscriber seeder and bulk delivery creation
+- 16 passing tests
 
 ## Setup
 
@@ -45,6 +46,16 @@ Open <http://127.0.0.1:8000/siren>.
 laravel incidents:declare siren "Elevated database latency" --impact major
 laravel incidents:update 1 identified "We traced it to a saturated connection pool."
 laravel queue:work --queue=notifications,default --stop-when-empty
+```
+
+Seed a 10k fan-out:
+
+```bash
+laravel spike:seed-subscribers siren --count=10000
+laravel incidents:declare siren "Load test incident" --impact major
+laravel incidents:update 3 identified "Fan-out to ten thousand subscribers."
+laravel queue:work --queue=default --stop-when-empty
+laravel queue:work --queue=notifications --stop-when-empty
 ```
 
 `laravel dev` starts a worker that listens to both `notifications` and `default` queues. If you run a worker manually, pass `--queue=notifications,default`.
