@@ -25,6 +25,7 @@ If Laravel Rust can carry Siren, it can carry most of our future product surface
 | [`docs/adr/0001-adopt-laravel-rust.md`](docs/adr/0001-adopt-laravel-rust.md) | The framework decision record and alternatives |
 | [`docs/phase-0-spike.md`](docs/phase-0-spike.md) | The one-week validation spike with pass/fail gates |
 | [`docs/phase-0-checklist.md`](docs/phase-0-checklist.md) | Live execution checklist and the evidence collected so far |
+| [`docs/phase-0-report.md`](docs/phase-0-report.md) | Phase 0 Fit Report and the Conditional Go verdict |
 
 ## Two ways to run this plan
 
@@ -54,7 +55,7 @@ The Phase 0 vertical slice is live in [`siren/`](siren):
 - Local release smoke test after snapshot caching: **3,006 req/s**, p95 **23 ms**, p99 **27 ms**, 0 failures, ~56 MB RSS; ETag/304 revalidation enabled
 - Release build: **2m 09s**, **62 MB** binary
 
-What is still open: Cloud benchmark, SQS/Cloud fan-out and worker concurrency, Reverb, pgvector search, Cloud deploy, upgrade cost, and provider-level duplicate suppression against Resend. See [`docs/phase-0-checklist.md`](docs/phase-0-checklist.md).
+What is still open: Cloud deploy/benchmark, SQS/Cloud fan-out, real embedding relevance, Inertia live props/SSE, email verification, and a `0.1.x` upgrade. See [`docs/phase-0-report.md`](docs/phase-0-report.md).
 
 ## Working name
 
@@ -63,5 +64,6 @@ What is still open: Cloud benchmark, SQS/Cloud fan-out and worker concurrency, R
 ## Status
 
 - Framework: Laravel Rust `0.x` (beta, released 2026-12-01)
-- Decision: **Adopt for a time-boxed pilot, pending Phase 0 gates**
-- Next action: run the Phase 0 spike in [`docs/phase-0-spike.md`](docs/phase-0-spike.md)
+- Decision: **Conditional Go** for the Siren pilot
+- Phase 0 report: [`docs/phase-0-report.md`](docs/phase-0-report.md)
+- Next action: close the Cloud/SQS/Resend/real-embedder/upgrade gates before the design-partner beta
