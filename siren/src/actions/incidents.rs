@@ -3,6 +3,7 @@ use laravel::errors::Status;
 use laravel::model::{create, update};
 use laravel::time::Timestamp;
 
+use crate::events::IncidentUpdated;
 use crate::models::{Impact, Incident, IncidentStatus, IncidentUpdate, Team};
 use crate::workflows::{IncidentLifecycle, IncidentUpdateFanOut};
 
@@ -65,6 +66,16 @@ pub async fn publish_update(
 
     let cache_key = format!("status-page:{}", incident.team_id);
     cache::forget(&cache_key).await?;
+
+    IncidentUpdated {
+        team_id: incident.team_id,
+        incident_id: incident.id,
+        title: incident.title.clone(),
+        status,
+        impact: incident.impact,
+    }
+    .dispatch()
+    .await?;
 
     IncidentUpdateFanOut { update_id: update.id }
         .start()

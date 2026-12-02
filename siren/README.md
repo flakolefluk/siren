@@ -15,8 +15,9 @@ This is a **spike**, not the production app. It exists to validate framework beh
 - Durable fan-out workflow with idempotent delivery rows
 - Durable incident lifecycle workflow with sleeps, postmortem approval, and timeout escalation
 - Queued email delivery with retries and backoff
+- Public Reverb broadcast on every incident update
 - 10k load-test subscriber seeder and bulk delivery creation
-- 16 passing tests
+- 17 passing tests
 
 ## Setup
 
@@ -60,6 +61,17 @@ laravel queue:work --queue=notifications --stop-when-empty
 ```
 
 `laravel dev` starts a worker that listens to both `notifications` and `default` queues. If you run a worker manually, pass `--queue=notifications,default`.
+
+## Realtime probe
+
+```bash
+./target/debug/siren reverb:start
+# in another terminal:
+REVERB_CHANNEL=status-page.1 node scripts/reverb-probe.mjs
+# publish an update from the console or API; the client prints IncidentUpdated
+```
+
+Reverb is local-only; production uses Laravel Cloud's managed Reverb. See [`../docs/phase-0-checklist.md`](../docs/phase-0-checklist.md).
 
 ## Crash probe
 

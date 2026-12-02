@@ -44,13 +44,15 @@ This checklist turns [`phase-0-spike.md`](phase-0-spike.md) into concrete, runna
 - [x] Email delivery through the `log` mailer (Resend-ready)
 - [x] Subscriber verification check before sending
 - [x] Tenant-scoped fan-out (a subscriber only receives their team's updates)
+- [x] Public `status-page.{team_id}` broadcast on every incident update
+- [x] Local Reverb server + WebSocket client verified end-to-end
 - [x] 10k load-test subscriber seeder (`spike:seed-subscribers`)
-- [x] Tests: 16 passing (`cargo test`)
+- [x] Tests: 17 passing (`cargo test`)
 
 ### Evidence
 
 ```text
-cargo test                       16 passed
+cargo test                       17 passed
 npm run types:check              passed
 npm run check                    passed (12 files formatted, 5 files linted)
 cargo fmt --check                passed
@@ -149,6 +151,19 @@ SIREN_SPIKE_CRASH_WINDOW_MS=5000 ./target/debug/siren queue:work --queue=default
 # idempotency key: 01a23475-0c1e-7e2d-b637-0613f3314e6d:record external effect
 ```
 
+Reverb end-to-end:
+
+```text
+./target/debug/siren reverb:start
+# Reverb running at `ws://0.0.0.0:8080`
+
+REVERB_CHANNEL=status-page.2 node scripts/reverb-probe.mjs
+# connected
+# subscribed status-page.2
+# EVENT IncidentUpdated status-page.2
+# {"team_id":2,"incident_id":7,"title":"Realtime probe","status":"identified","impact":"minor"}
+```
+
 ---
 
 ## 2. Experiment status
@@ -159,7 +174,7 @@ SIREN_SPIKE_CRASH_WINDOW_MS=5000 ./target/debug/siren queue:work --queue=default
 | E2 | Public page throughput | **Partial** | Local `ab` after snapshot caching: 5,000 requests, 50 concurrent, **3,006 req/s**, p95 **23 ms**, p99 **27 ms**, 0 failures; RSS ~56 MB. Also 10,000 requests at 100 concurrent: 2,780 req/s, p95 66 ms. Needs Laravel Cloud 1k/5k sustained run and ETag |
 | E3 | Workflow crash semantics | **Done locally** | Lifecycle sleeps/waits; 5 tests prove no step replay across advances, duplicate start returns existing, duplicate resume is `NotFound`, 7-day timeout escalates; delivery job is idempotent on retry and sends `Idempotency-Key: delivery:{id}`. Deterministic kill-9 probe: effect row written, worker SIGKILLed, 60s lease expired, workflow resumed and completed with **one** effect row and key `{run_id}:record external effect`. Still need a provider-level duplicate check against Resend |
 | E4 | 10k fan-out | **Done locally** | 10,003 deliveries, 0 failures. Database queue: prepare+enqueue **736 ms**, send **91.09 s** (~110/s). Redis: **642 ms**, send **58.33 s** at concurrency 1 (~172/s), **9.22 s** at concurrency 4 (~1,086/s), **7.90 s** at concurrency 8 (~1,266/s). Still need SQS/Cloud and per-delivery p95 |
-| E5 | Realtime | **Not started** | Needs `reverb` feature, Echo client, 1k connections, SSE fallback |
+| E5 | Realtime | **Done locally (public channel)** | `reverb` feature enabled; `reverb:start` bound to `ws://0.0.0.0:8080`; broadcast test passes; real `ws` client subscribed to `status-page.2` and received `IncidentUpdated`. Still need private console channel, 1k connections, reconnect, Inertia live props, SSE comparison |
 | E6 | Search | **Not started** | Needs `search` feature, pgvector, 10k incidents, embedder |
 | E7 | Deploy/observe | **Not started** | Needs Laravel Cloud preview env, `/up`, OTLP, scale-to-zero |
 | E8 | Upgrade cost | **Not started** | Pin `0.1.4`; run when `0.1.5+` lands |
@@ -246,9 +261,13 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 
 ### E5 — Realtime
 
-- [ ] Enable `reverb` Cargo feature; configure `REVERB_*`; run `laravel reverb:start`.
-- [ ] Add a public channel for status page updates and a private channel for the console.
-- [ ] Test 1,000 concurrent connections; measure update p95 and reconnect after deploy.
+- [x] Enable `reverb` Cargo feature; configure `REVERB_*`; run `laravel reverb:start`.
+- [x] Add a public channel for status page updates.
+- [x] Verify a real WebSocket client receives `IncidentUpdated`.
+- [ ] Add a private channel for the responder console.
+- [ ] Test 1,000 concurrent connections; measure update p95.
+- [ ] Test reconnect after deploy.
+- [ ] Wire a live prop into the Inertia console.
 - [ ] Compare SSE (`EventStream`) with Reverb.
 
 ### E6 — Search
@@ -292,6 +311,7 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 
 - The public page snapshot is cached for 10 seconds; `ETag`/`Last-Modified` are not implemented yet.
 - The deterministic kill-9 probe ran once; repeat it 100 times to catch rare races.
+- The Reverb verification used one public-channel client, not 1k connections.
 - The 10k benchmark used one worker and the `log` mailer; real email provider throughput will differ.
 - SQS/Cloud queues and worker concurrency 4/8/16 are not measured yet.
 - Email uses the `log` mailer; Resend needs a verified domain and API key.
@@ -304,7 +324,10 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 
 ## 6. Next immediate action
 
-1. Run 10k fan-out on SQS/Cloud with worker concurrency 4/8/16.
-2. Deploy to Laravel Cloud and run E2 at 1k/5k sustained load.
-3. Verify provider-level duplicate suppression against Resend with the `Idempotency-Key` header.
-4. Repeat the kill-9 probe 100 times.
+1. Add the private console channel and Inertia live props; test 1k Reverb connections.
+2. Add pgvector + search (keyword, then hybrid with a local test embedder).
+3. Add membership auth + incident policies + cross-tenant HTTP tests.
+4. Run 10k fan-out on SQS/Cloud with worker concurrency 4/8/16.
+5. Deploy to Laravel Cloud and run E2 at 1k/5k sustained load.
+6. Verify provider-level duplicate suppression against Resend with the `Idempotency-Key` header.
+7. Repeat the kill-9 probe 100 times.
