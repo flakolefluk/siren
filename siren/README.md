@@ -17,8 +17,9 @@ This is a **spike**, not the production app. It exists to validate framework beh
 - Queued email delivery with retries and backoff
 - Public Reverb broadcast on every incident update
 - pgvector keyword/semantic/hybrid search over incidents
+- Session login, memberships, and incident policies
 - 10k load-test subscriber seeder and bulk delivery creation
-- 19 passing tests
+- 25 passing tests
 
 ## Setup
 
@@ -62,6 +63,15 @@ laravel queue:work --queue=notifications --stop-when-empty
 ```
 
 `laravel dev` starts a worker that listens to both `notifications` and `default` queues. If you run a worker manually, pass `--queue=notifications,default`.
+
+## Auth
+
+- `GET /login` — login form (`test@example.com` / `password`)
+- `POST /login`, `POST /logout`
+- `GET /app/incidents/{incident}` — authenticated JSON, team-scoped
+- `POST /app/incidents/{incident}/updates` — authenticated JSON update
+
+Policies return `404` across tenant boundaries and `403` for viewers.
 
 ## Search
 

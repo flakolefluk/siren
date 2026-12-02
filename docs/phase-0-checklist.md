@@ -47,13 +47,15 @@ This checklist turns [`phase-0-spike.md`](phase-0-spike.md) into concrete, runna
 - [x] Public `status-page.{team_id}` broadcast on every incident update
 - [x] Local Reverb server + WebSocket client verified end-to-end
 - [x] pgvector search: keyword, semantic, and hybrid over 10k incidents
+- [x] Session login/logout, memberships, and compile-time-checked incident policies
+- [x] Authenticated incident JSON routes with cross-tenant 404 and viewer 403 tests
 - [x] 10k load-test subscriber seeder (`spike:seed-subscribers`)
-- [x] Tests: 19 passing (`cargo test`)
+- [x] Tests: 25 passing (`cargo test`)
 
 ### Evidence
 
 ```text
-cargo test                       19 passed
+cargo test                       25 passed
 npm run types:check              passed
 npm run check                    passed (12 files formatted, 5 files linted)
 cargo fmt --check                passed
@@ -184,6 +186,18 @@ laravel spike:search "database latency" --hybrid
 # 10 results in 156.4ms
 ```
 
+Auth and authorization:
+
+```text
+GET  /login                                 200
+POST /login                                 302 -> /
+GET  /app/incidents/1                       200 as team owner
+GET  /app/incidents/1                       404 for another team's user
+POST /app/incidents/1/updates               403 for a viewer
+GET  /app/incidents/1                       302 -> /login for a guest
+POST /login (wrong password)                302 back with email error
+```
+
 ---
 
 ## 2. Experiment status
@@ -198,7 +212,7 @@ laravel spike:search "database latency" --hybrid
 | E6 | Search | **Done locally** | pgvector + HNSW on `incidents.embedding`; keyword/semantic/hybrid over 10,000 incidents: **94.6 ms / 23.5 ms / 156.4 ms**; tenant-scoped filter test passes; import 10k in 53.47s. Uses a deterministic local bag-of-words embedder, so relevance quality is not validated yet |
 | E7 | Deploy/observe | **Not started** | Needs Laravel Cloud preview env, `/up`, OTLP, scale-to-zero |
 | E8 | Upgrade cost | **Not started** | Pin `0.1.4`; run when `0.1.5+` lands |
-| E9 | Tenant isolation | **Partial** | Tenant-scoped fan-out test passes; need auth/policies and cross-tenant HTTP tests |
+| E9 | Tenant isolation | **Done locally** | Memberships + session login + async `IncidentPolicy`; authenticated JSON routes; tests cover owner update, viewer 403, cross-tenant 404, guest redirect, valid login, invalid credentials. No API token guard yet |
 | E10 | Agent delivery | **Partial** | The slice was built with the installed skills; measure a fresh agent PR next |
 
 ---
@@ -317,10 +331,14 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 
 ### E9 — Auth and isolation
 
-- [ ] Add session auth pages and a `Membership` model.
-- [ ] Add `IncidentPolicy`, `StatusPagePolicy`, `PostmortemPolicy`.
-- [ ] Add cross-tenant HTTP tests (404, not 403, where appropriate).
+- [x] Add a `Membership` model with owner/admin/responder/viewer roles.
+- [x] Add session login/logout pages and handlers.
+- [x] Add `IncidentPolicy` with `view` and `update` abilities.
+- [x] Add authenticated incident JSON routes.
+- [x] Add cross-tenant HTTP tests (404, not 403).
 - [ ] Add API token guard for integrations.
+- [ ] Rate-limit login attempts.
+- [ ] Add email verification and password reset UI.
 
 ### E10 — Agent delivery
 
@@ -335,6 +353,7 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 - The public page snapshot is cached for 10 seconds; `ETag`/`Last-Modified` are not implemented yet.
 - The deterministic kill-9 probe ran once; repeat it 100 times to catch rare races.
 - The Reverb verification used one public-channel client, not 1k connections.
+- Auth is session-only for now; API tokens and login rate limiting are not implemented.
 - The search relevance benchmark uses a deterministic bag-of-words embedder, not a real embedding model.
 - The 10k benchmark used one worker and the `log` mailer; real email provider throughput will differ.
 - SQS/Cloud queues and worker concurrency 4/8/16 are not measured yet.
@@ -349,7 +368,7 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 ## 6. Next immediate action
 
 1. Add the private console channel and Inertia live props; test 1k Reverb connections.
-2. Add membership auth + incident policies + cross-tenant HTTP tests.
+2. Add API token auth + login rate limiting + email verification.
 3. Replace the local embedder with a real provider and hand-label search relevance.
 4. Run 10k fan-out on SQS/Cloud with worker concurrency 4/8/16.
 5. Deploy to Laravel Cloud and run E2 at 1k/5k sustained load.

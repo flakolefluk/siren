@@ -1,8 +1,11 @@
+use laravel::auth::{Access, policy};
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::prelude::*;
 use laravel::search::Searchable;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
+
+use crate::models::{Membership, User};
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
@@ -58,6 +61,26 @@ pub struct Incident {
 }
 
 impl Searchable for Incident {}
+
+pub struct IncidentPolicy;
+
+#[policy]
+impl IncidentPolicy {
+    pub async fn view(user: &User, incident: &Incident) -> laravel::Result<Access> {
+        match Membership::role_for(user.id, incident.team_id).await? {
+            Some(_) => Ok(Access::allow()),
+            None => Ok(Access::deny_as_not_found()),
+        }
+    }
+
+    pub async fn update(user: &User, incident: &Incident) -> laravel::Result<Access> {
+        match Membership::role_for(user.id, incident.team_id).await? {
+            Some(role) if role.can_update_incidents() => Ok(Access::allow()),
+            Some(_) => Ok(Access::deny("Viewers cannot update incidents.")),
+            None => Ok(Access::deny_as_not_found()),
+        }
+    }
+}
 
 #[factory(Incident)]
 pub struct IncidentFactory;

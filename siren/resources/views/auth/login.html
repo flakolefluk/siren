@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sign in to Siren</title>
+    <style>
+        :root { color-scheme: light dark; }
+        body { font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; max-width: 24rem; margin: 6rem auto; padding: 0 1.25rem; line-height: 1.5; }
+        h1 { font-size: 1.5rem; margin-bottom: .5rem; }
+        label { display: block; margin-top: 1rem; font-weight: 600; }
+        input { width: 100%; box-sizing: border-box; margin-top: .35rem; padding: .6rem .7rem; border: 1px solid #8886; border-radius: .5rem; background: transparent; color: inherit; }
+        button { margin-top: 1.25rem; width: 100%; padding: .7rem; border: 0; border-radius: .5rem; background: #111; color: white; font-weight: 600; cursor: pointer; }
+        .error { color: #b91c1c; font-size: .9rem; margin: .35rem 0 0; }
+        .hint { color: #666; font-size: .85rem; margin-top: 1.25rem; }
+    </style>
+</head>
+<body>
+    <h1>Sign in to Siren</h1>
+    <p class="hint">Use the seeded account: <code>test@example.com</code> / <code>password</code>.</p>
+
+    <form method="POST" action="/login">
+        {{ csrf_field() }}
+
+        <label for="email">Email</label>
+        <input id="email" type="email" name="email" value="{{ old('email') }}" autocomplete="email" required>
+        {% if error('email') %}<p class="error">{{ error('email') }}</p>{% endif %}
+
+        <label for="password">Password</label>
+        <input id="password" type="password" name="password" autocomplete="current-password" required>
+        {% if error('password') %}<p class="error">{{ error('password') }}</p>{% endif %}
+
+        <label>
+            <input type="checkbox" name="remember" value="1" style="width:auto"> Remember me
+        </label>
+
+        <button type="submit">Sign in</button>
+    </form>
+</body>
+</html>
