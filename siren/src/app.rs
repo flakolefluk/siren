@@ -4,11 +4,16 @@ use laravel::{Application, inertia, model};
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
 use crate::models::User;
 use crate::routes;
+use crate::services::embeddings;
 
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
         .with_migrations(laravel::db::migrations!("database/migrations"))
         .with_schema(laravel::db::schema!("database/schema"))
+        .with_services(|app| {
+            app.search()
+                .embed_with(|texts: Vec<String>| async move { Ok(embeddings::local_embeddings(texts)) });
+        })
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();
         })

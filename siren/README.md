@@ -16,19 +16,20 @@ This is a **spike**, not the production app. It exists to validate framework beh
 - Durable incident lifecycle workflow with sleeps, postmortem approval, and timeout escalation
 - Queued email delivery with retries and backoff
 - Public Reverb broadcast on every incident update
+- pgvector keyword/semantic/hybrid search over incidents
 - 10k load-test subscriber seeder and bulk delivery creation
-- 17 passing tests
+- 19 passing tests
 
 ## Setup
 
 ```bash
-# Postgres 17 on 5433
-docker run -d --name siren-postgres \
+# Postgres 17 + pgvector on 5434
+docker run -d --name siren-pgvector \
   -e POSTGRES_HOST_AUTH_METHOD=trust \
   -e POSTGRES_DB=siren \
-  -p 5433:5432 \
-  -v siren-postgres-data:/var/lib/postgresql/data \
-  postgres:17-alpine
+  -p 5434:5432 \
+  -v siren-pgvector-data:/var/lib/postgresql/data \
+  pgvector/pgvector:pg17
 
 export PATH="$HOME/.cargo/bin:$HOME/.laravel/bin:$PATH"
 
@@ -61,6 +62,18 @@ laravel queue:work --queue=notifications --stop-when-empty
 ```
 
 `laravel dev` starts a worker that listens to both `notifications` and `default` queues. If you run a worker manually, pass `--queue=notifications,default`.
+
+## Search
+
+```bash
+laravel spike:seed-incidents siren --count=10000
+laravel search:import Incident
+laravel spike:search "database latency"
+laravel spike:search "database latency" --semantic
+laravel spike:search "database latency" --hybrid
+```
+
+The local embedder is deterministic bag-of-words, not a real model; it validates the pipeline, not relevance quality.
 
 ## Realtime probe
 

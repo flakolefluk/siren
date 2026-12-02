@@ -1,5 +1,6 @@
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::prelude::*;
+use laravel::search::Searchable;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
@@ -38,11 +39,16 @@ pub enum Impact {
     Critical,
 }
 
-#[model]
+#[model(searchable(embedding(dimensions = 1536)))]
 pub struct Incident {
     pub id: i64,
+    #[search(filterable)]
     pub team_id: i64,
+    #[search(weight = 3)]
     pub title: String,
+    #[default]
+    #[search(full_text)]
+    pub summary: String,
     pub status: IncidentStatus,
     pub impact: Impact,
     pub started_at: Timestamp,
@@ -50,6 +56,8 @@ pub struct Incident {
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
+
+impl Searchable for Incident {}
 
 #[factory(Incident)]
 pub struct IncidentFactory;
@@ -59,6 +67,7 @@ impl IncidentFactory {
         create!(Incident {
             team_id: 1,
             title: fake.sentence(),
+            summary: fake.sentence(),
             status: IncidentStatus::Investigating,
             impact: Impact::Minor,
             started_at: laravel::now(),

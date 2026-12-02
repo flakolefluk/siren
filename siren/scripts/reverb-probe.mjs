@@ -20,10 +20,12 @@ socket.on('message', (raw) => {
     if (message.event === 'pusher:connection_established') {
         const data = JSON.parse(message.data);
         console.log(`socket ${data.socket_id}`);
-        socket.send(JSON.stringify({
-            event: 'pusher:subscribe',
-            data: { channel },
-        }));
+        socket.send(
+            JSON.stringify({
+                event: 'pusher:subscribe',
+                data: { channel },
+            }),
+        );
         return;
     }
 

@@ -14,7 +14,7 @@ This checklist turns [`phase-0-spike.md`](phase-0-spike.md) into concrete, runna
 - [x] Rust installed (`rustc 1.100.1`)
 - [x] Laravel CLI installed (`0.3.0`)
 - [x] Node/npm available (`26.12.1` / `11.20.0`)
-- [x] Postgres 17.11 running locally on `127.0.0.1:5433` (container `siren-postgres`, database `siren`)
+- [x] Postgres 17 + pgvector running locally on `127.0.0.1:5434` (container `siren-pgvector`, database `siren`)
 - [x] App scaffolded with `laravel new siren --rust`
 - [x] Migrations run (`users`, `sessions`, `cache`, `jobs`, Siren tables, workflow tables)
 - [x] Seeder is idempotent (`laravel db:seed` twice succeeds)
@@ -46,13 +46,14 @@ This checklist turns [`phase-0-spike.md`](phase-0-spike.md) into concrete, runna
 - [x] Tenant-scoped fan-out (a subscriber only receives their team's updates)
 - [x] Public `status-page.{team_id}` broadcast on every incident update
 - [x] Local Reverb server + WebSocket client verified end-to-end
+- [x] pgvector search: keyword, semantic, and hybrid over 10k incidents
 - [x] 10k load-test subscriber seeder (`spike:seed-subscribers`)
-- [x] Tests: 17 passing (`cargo test`)
+- [x] Tests: 19 passing (`cargo test`)
 
 ### Evidence
 
 ```text
-cargo test                       17 passed
+cargo test                       19 passed
 npm run types:check              passed
 npm run check                    passed (12 files formatted, 5 files linted)
 cargo fmt --check                passed
@@ -164,6 +165,25 @@ REVERB_CHANNEL=status-page.2 node scripts/reverb-probe.mjs
 # {"team_id":2,"incident_id":7,"title":"Realtime probe","status":"identified","impact":"minor"}
 ```
 
+Search (10,000 incidents, pgvector, local deterministic embedder):
+
+```text
+laravel spike:seed-incidents siren --count=10000
+# 10,000 incidents (5.26s)
+
+laravel search:import Incident
+# 10,000 `Incident` rows embedded (53.47s)
+
+laravel spike:search "database latency"
+# 10 results in 94.6ms
+
+laravel spike:search "database latency" --semantic
+# 10 results in 23.5ms
+
+laravel spike:search "database latency" --hybrid
+# 10 results in 156.4ms
+```
+
 ---
 
 ## 2. Experiment status
@@ -175,7 +195,7 @@ REVERB_CHANNEL=status-page.2 node scripts/reverb-probe.mjs
 | E3 | Workflow crash semantics | **Done locally** | Lifecycle sleeps/waits; 5 tests prove no step replay across advances, duplicate start returns existing, duplicate resume is `NotFound`, 7-day timeout escalates; delivery job is idempotent on retry and sends `Idempotency-Key: delivery:{id}`. Deterministic kill-9 probe: effect row written, worker SIGKILLed, 60s lease expired, workflow resumed and completed with **one** effect row and key `{run_id}:record external effect`. Still need a provider-level duplicate check against Resend |
 | E4 | 10k fan-out | **Done locally** | 10,003 deliveries, 0 failures. Database queue: prepare+enqueue **736 ms**, send **91.09 s** (~110/s). Redis: **642 ms**, send **58.33 s** at concurrency 1 (~172/s), **9.22 s** at concurrency 4 (~1,086/s), **7.90 s** at concurrency 8 (~1,266/s). Still need SQS/Cloud and per-delivery p95 |
 | E5 | Realtime | **Done locally (public channel)** | `reverb` feature enabled; `reverb:start` bound to `ws://0.0.0.0:8080`; broadcast test passes; real `ws` client subscribed to `status-page.2` and received `IncidentUpdated`. Still need private console channel, 1k connections, reconnect, Inertia live props, SSE comparison |
-| E6 | Search | **Not started** | Needs `search` feature, pgvector, 10k incidents, embedder |
+| E6 | Search | **Done locally** | pgvector + HNSW on `incidents.embedding`; keyword/semantic/hybrid over 10,000 incidents: **94.6 ms / 23.5 ms / 156.4 ms**; tenant-scoped filter test passes; import 10k in 53.47s. Uses a deterministic local bag-of-words embedder, so relevance quality is not validated yet |
 | E7 | Deploy/observe | **Not started** | Needs Laravel Cloud preview env, `/up`, OTLP, scale-to-zero |
 | E8 | Upgrade cost | **Not started** | Pin `0.1.4`; run when `0.1.5+` lands |
 | E9 | Tenant isolation | **Partial** | Tenant-scoped fan-out test passes; need auth/policies and cross-tenant HTTP tests |
@@ -186,13 +206,13 @@ REVERB_CHANNEL=status-page.2 node scripts/reverb-probe.mjs
 ## 3. Run it locally
 
 ```bash
-# Postgres (already running as siren-postgres; recreate if needed)
-docker run -d --name siren-postgres \
+# Postgres 17 + pgvector on 5434
+docker run -d --name siren-pgvector \
   -e POSTGRES_HOST_AUTH_METHOD=trust \
   -e POSTGRES_DB=siren \
-  -p 5433:5432 \
-  -v siren-postgres-data:/var/lib/postgresql/data \
-  postgres:17-alpine
+  -p 5434:5432 \
+  -v siren-pgvector-data:/var/lib/postgresql/data \
+  pgvector/pgvector:pg17
 
 # Redis for the queue comparison
 docker run -d --name siren-redis -p 6380:6379 redis:7-alpine
@@ -272,11 +292,14 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 
 ### E6 — Search
 
-- [ ] Enable `search` feature; add `embedding(1536)` to incidents/postmortems.
-- [ ] Enable pgvector; add vector column + HNSW index.
-- [ ] Seed 10k incidents; `laravel search:import Incident`.
-- [ ] Measure keyword and hybrid p95; hand-label 20 queries.
-- [ ] Verify no cross-tenant results.
+- [x] Enable `search` feature; add `embedding(1536)` to incidents.
+- [x] Enable pgvector; add vector column + HNSW index.
+- [x] Seed 10k incidents; `laravel search:import Incident`.
+- [x] Measure keyword, semantic, and hybrid latency.
+- [x] Verify no cross-tenant results.
+- [ ] Hand-label 20 queries and evaluate real relevance.
+- [ ] Replace the deterministic local embedder with a real provider.
+- [ ] Test 100k incidents and index build time.
 
 ### E7 — Deploy/observe
 
@@ -312,6 +335,7 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 - The public page snapshot is cached for 10 seconds; `ETag`/`Last-Modified` are not implemented yet.
 - The deterministic kill-9 probe ran once; repeat it 100 times to catch rare races.
 - The Reverb verification used one public-channel client, not 1k connections.
+- The search relevance benchmark uses a deterministic bag-of-words embedder, not a real embedding model.
 - The 10k benchmark used one worker and the `log` mailer; real email provider throughput will differ.
 - SQS/Cloud queues and worker concurrency 4/8/16 are not measured yet.
 - Email uses the `log` mailer; Resend needs a verified domain and API key.
@@ -325,8 +349,8 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 ## 6. Next immediate action
 
 1. Add the private console channel and Inertia live props; test 1k Reverb connections.
-2. Add pgvector + search (keyword, then hybrid with a local test embedder).
-3. Add membership auth + incident policies + cross-tenant HTTP tests.
+2. Add membership auth + incident policies + cross-tenant HTTP tests.
+3. Replace the local embedder with a real provider and hand-label search relevance.
 4. Run 10k fan-out on SQS/Cloud with worker concurrency 4/8/16.
 5. Deploy to Laravel Cloud and run E2 at 1k/5k sustained load.
 6. Verify provider-level duplicate suppression against Resend with the `Idempotency-Key` header.
