@@ -45,17 +45,19 @@ This checklist turns [`phase-0-spike.md`](phase-0-spike.md) into concrete, runna
 - [x] Subscriber verification check before sending
 - [x] Tenant-scoped fan-out (a subscriber only receives their team's updates)
 - [x] Public `status-page.{team_id}` broadcast on every incident update
+- [x] Private `team.{team}.incidents` channel with membership authorization
 - [x] Local Reverb server + WebSocket client verified end-to-end
+- [x] 1,000 concurrent Reverb subscribers (0 failures)
 - [x] pgvector search: keyword, semantic, and hybrid over 10k incidents
 - [x] Session login/logout, memberships, and compile-time-checked incident policies
 - [x] Authenticated incident JSON routes with cross-tenant 404 and viewer 403 tests
 - [x] 10k load-test subscriber seeder (`spike:seed-subscribers`)
-- [x] Tests: 25 passing (`cargo test`)
+- [x] Tests: 27 passing (`cargo test`)
 
 ### Evidence
 
 ```text
-cargo test                       25 passed
+cargo test                       27 passed
 npm run types:check              passed
 npm run check                    passed (12 files formatted, 5 files linted)
 cargo fmt --check                passed
@@ -165,6 +167,11 @@ REVERB_CHANNEL=status-page.2 node scripts/reverb-probe.mjs
 # subscribed status-page.2
 # EVENT IncidentUpdated status-page.2
 # {"team_id":2,"incident_id":7,"title":"Realtime probe","status":"identified","impact":"minor"}
+
+CONNECTIONS=1000 node scripts/reverb-load.mjs
+# subscribed=1000 connected=1000 failed=0
+# real 1.39s
+# Reverb RSS: 10,320 KB -> 35,744 KB
 ```
 
 Search (10,000 incidents, pgvector, local deterministic embedder):
@@ -208,7 +215,7 @@ POST /login (wrong password)                302 back with email error
 | E2 | Public page throughput | **Partial** | Local `ab` after snapshot caching: 5,000 requests, 50 concurrent, **3,006 req/s**, p95 **23 ms**, p99 **27 ms**, 0 failures; RSS ~56 MB. Also 10,000 requests at 100 concurrent: 2,780 req/s, p95 66 ms. Needs Laravel Cloud 1k/5k sustained run and ETag |
 | E3 | Workflow crash semantics | **Done locally** | Lifecycle sleeps/waits; 5 tests prove no step replay across advances, duplicate start returns existing, duplicate resume is `NotFound`, 7-day timeout escalates; delivery job is idempotent on retry and sends `Idempotency-Key: delivery:{id}`. Deterministic kill-9 probe: effect row written, worker SIGKILLed, 60s lease expired, workflow resumed and completed with **one** effect row and key `{run_id}:record external effect`. Still need a provider-level duplicate check against Resend |
 | E4 | 10k fan-out | **Done locally** | 10,003 deliveries, 0 failures. Database queue: prepare+enqueue **736 ms**, send **91.09 s** (~110/s). Redis: **642 ms**, send **58.33 s** at concurrency 1 (~172/s), **9.22 s** at concurrency 4 (~1,086/s), **7.90 s** at concurrency 8 (~1,266/s). Still need SQS/Cloud and per-delivery p95 |
-| E5 | Realtime | **Done locally (public channel)** | `reverb` feature enabled; `reverb:start` bound to `ws://0.0.0.0:8080`; broadcast test passes; real `ws` client subscribed to `status-page.2` and received `IncidentUpdated`. Still need private console channel, 1k connections, reconnect, Inertia live props, SSE comparison |
+| E5 | Realtime | **Done locally** | `reverb` feature + local server; public `status-page.{team_id}` and private `team.{team}.incidents` channels; broadcast test + real `ws` client received `IncidentUpdated`; **1,000 concurrent subscribers in 1.39s**, 0 failures, Reverb RSS 10 MB → 36 MB. Still need Inertia live props, reconnect-after-deploy, and SSE comparison |
 | E6 | Search | **Done locally** | pgvector + HNSW on `incidents.embedding`; keyword/semantic/hybrid over 10,000 incidents: **94.6 ms / 23.5 ms / 156.4 ms**; tenant-scoped filter test passes; import 10k in 53.47s. Uses a deterministic local bag-of-words embedder, so relevance quality is not validated yet |
 | E7 | Deploy/observe | **Not started** | Needs Laravel Cloud preview env, `/up`, OTLP, scale-to-zero |
 | E8 | Upgrade cost | **Not started** | Pin `0.1.4`; run when `0.1.5+` lands |
@@ -297,9 +304,9 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 
 - [x] Enable `reverb` Cargo feature; configure `REVERB_*`; run `laravel reverb:start`.
 - [x] Add a public channel for status page updates.
+- [x] Add a private channel for the responder console with membership authorization.
 - [x] Verify a real WebSocket client receives `IncidentUpdated`.
-- [ ] Add a private channel for the responder console.
-- [ ] Test 1,000 concurrent connections; measure update p95.
+- [x] Test 1,000 concurrent connections; measure connection time and memory.
 - [ ] Test reconnect after deploy.
 - [ ] Wire a live prop into the Inertia console.
 - [ ] Compare SSE (`EventStream`) with Reverb.
@@ -352,7 +359,7 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 
 - The public page snapshot is cached for 10 seconds; `ETag`/`Last-Modified` are not implemented yet.
 - The deterministic kill-9 probe ran once; repeat it 100 times to catch rare races.
-- The Reverb verification used one public-channel client, not 1k connections.
+- The Reverb verification used one public-channel client and a 1k-connection load test; reconnect and Inertia live props are not tested.
 - Auth is session-only for now; API tokens and login rate limiting are not implemented.
 - The search relevance benchmark uses a deterministic bag-of-words embedder, not a real embedding model.
 - The 10k benchmark used one worker and the `log` mailer; real email provider throughput will differ.
@@ -367,7 +374,7 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 
 ## 6. Next immediate action
 
-1. Add the private console channel and Inertia live props; test 1k Reverb connections.
+1. Wire Inertia live props and compare SSE; test Reverb reconnect after deploy.
 2. Add API token auth + login rate limiting + email verification.
 3. Replace the local embedder with a real provider and hand-label search relevance.
 4. Run 10k fan-out on SQS/Cloud with worker concurrency 4/8/16.

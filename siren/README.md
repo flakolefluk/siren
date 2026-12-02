@@ -15,11 +15,11 @@ This is a **spike**, not the production app. It exists to validate framework beh
 - Durable fan-out workflow with idempotent delivery rows
 - Durable incident lifecycle workflow with sleeps, postmortem approval, and timeout escalation
 - Queued email delivery with retries and backoff
-- Public Reverb broadcast on every incident update
+- Public Reverb broadcast + private team channel
 - pgvector keyword/semantic/hybrid search over incidents
 - Session login, memberships, and incident policies
 - 10k load-test subscriber seeder and bulk delivery creation
-- 25 passing tests
+- 27 passing tests
 
 ## Setup
 
@@ -95,6 +95,13 @@ REVERB_CHANNEL=status-page.1 node scripts/reverb-probe.mjs
 ```
 
 Reverb is local-only; production uses Laravel Cloud's managed Reverb. See [`../docs/phase-0-checklist.md`](../docs/phase-0-checklist.md).
+
+1k connection load probe:
+
+```bash
+CONNECTIONS=1000 node scripts/reverb-load.mjs
+# subscribed=1000 connected=1000 failed=0
+```
 
 ## Crash probe
 
