@@ -1,3 +1,4 @@
+use laravel::cache;
 use laravel::errors::Status;
 use laravel::model::{create, update};
 use laravel::time::Timestamp;
@@ -23,6 +24,9 @@ pub async fn declare(team: &Team, title: &str, impact: Impact) -> laravel::Resul
         resolved_at: None::<Timestamp>,
     })
     .await?;
+
+    let cache_key = format!("status-page:{}", incident.team_id);
+    cache::forget(&cache_key).await?;
 
     IncidentLifecycle {
         incident_id: incident.id,
@@ -58,6 +62,9 @@ pub async fn publish_update(
     let resolved_at = status.is_resolved().then(|| laravel::now());
 
     update!(incident { status, resolved_at }).await?;
+
+    let cache_key = format!("status-page:{}", incident.team_id);
+    cache::forget(&cache_key).await?;
 
     IncidentUpdateFanOut { update_id: update.id }
         .start()

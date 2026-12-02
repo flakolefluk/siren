@@ -6,7 +6,7 @@ This is a **spike**, not the production app. It exists to validate framework beh
 
 ## What works
 
-- Public status page: `GET /siren`
+- Public status page: `GET /siren` (snapshot cached for 10 seconds, invalidated on incident changes)
 - Health check: `GET /up`
 - Framework version: `GET /api/version`
 - Typed models: teams, services, incidents, incident updates, subscribers, subscriptions, deliveries

@@ -30,6 +30,8 @@ This checklist turns [`phase-0-spike.md`](phase-0-spike.md) into concrete, runna
 - [x] Typed enums: `ServiceStatus`, `IncidentStatus`, `Impact`, `Channel`, `DeliveryStatus`
 - [x] Explicit incident state machine (`can_transition_to`)
 - [x] Public status page at `/{team-slug}` using a Jinja view
+- [x] Public page snapshot cached for 10 seconds with invalidation on incident changes
+- [x] Public page sends `Cache-Control: public, max-age=10, s-maxage=10, stale-while-revalidate=60`
 - [x] Public page lists services and only unresolved incidents
 - [x] Console commands: `incidents:declare`, `incidents:update`
 - [x] Durable fan-out workflow (`incidents.update-fanout`)
@@ -99,7 +101,7 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 | # | Experiment | Status | Evidence / next step |
 | --- | --- | --- | --- |
 | E1 | Build and iteration speed | **Partial** | Incremental dev build `0.23s`; release build `2m09s`; release binary `62 MB`; disk after release build `4.1 GB free` |
-| E2 | Public page throughput | **Partial** | Local `ab`: 5,000 requests, 50 concurrent, **2,733 req/s**, p95 **33 ms**, p99 **71 ms**, 0 failures; RSS 29 MB idle / 59 MB after. Needs Laravel Cloud 1k/5k run and cache headers |
+| E2 | Public page throughput | **Partial** | Local `ab` after snapshot caching: 5,000 requests, 50 concurrent, **3,006 req/s**, p95 **23 ms**, p99 **27 ms**, 0 failures; RSS ~56 MB. Also 10,000 requests at 100 concurrent: 2,780 req/s, p95 66 ms. Needs Laravel Cloud 1k/5k sustained run and ETag |
 | E3 | Workflow crash semantics | **Partial** | Lifecycle workflow sleeps/waits; 5 tests prove no step replay across advances, duplicate start returns existing, duplicate resume is `NotFound`, 7-day timeout escalates; real DB worker resumed after manual wake with `alert responders` still `tries=1`. Still need a true `kill -9` between external effect and checkpoint, plus `workflow::current_step().key()` idempotency test |
 | E4 | 10k fan-out | **Partial** | 3 subscribers end-to-end; need 10k seeded deliveries and database/Redis/SQS comparison |
 | E5 | Realtime | **Not started** | Needs `reverb` feature, Echo client, 1k connections, SSE fallback |
@@ -157,9 +159,8 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 
 ### E2 — Cloud throughput
 
-- [ ] Deploy release binary to a Laravel Cloud preview environment.
-- [ ] Add cache headers/ETag to the status page (currently queries per request).
-- [ ] Run `ab`/k6 at 50, 1k, and 5k req/s for 5–10 minutes.
+- [ ] Add an `ETag`/`Last-Modified` header derived from the snapshot version.
+- [ ] Run `ab`/k6 at 50, 1k, and 5k req/s for 5–10 minutes on Laravel Cloud.
 - [ ] Record p50/p95/p99, RSS, CPU, cache hit rate, wake time.
 - [ ] Compare against a minimal Laravel PHP page on the same plan.
 
@@ -225,7 +226,7 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 
 ## 5. Known caveats from this slice
 
-- The public page currently queries on every request; add snapshot caching before the 1k/5k runs.
+- The public page snapshot is cached for 10 seconds; `ETag`/`Last-Modified` are not implemented yet.
 - The fan-out workflow uses one `create!` per subscription; bulk insert is required for 10k.
 - Email uses the `log` mailer; Resend needs a verified domain and API key.
 - The workflow is triggered by a console action, not an authenticated HTTP handler yet.
@@ -237,8 +238,6 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 
 ## 6. Next immediate action
 
-1. Add snapshot caching + ETag to `/{team}`.
-2. Deploy to Laravel Cloud and run E2.
-3. Add the sleep-based workflow and run E3 crash tests.
-
-E3 is the highest-risk gate: if workflow steps duplicate external effects under worker kills, the whole durable-workflow justification needs revision.
+1. Deploy to Laravel Cloud and run E2 at 1k/5k sustained load.
+2. Add a true `kill -9` workflow test between an external effect and its checkpoint, using `workflow::current_step().key()`.
+3. Seed 10k subscribers and run E4 across database/Redis/SQS queues.

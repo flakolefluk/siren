@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ team.name }} status</title>
+    <title>{{ snapshot.team_name }} status</title>
     <style>
         :root { color-scheme: light dark; }
         body { font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; max-width: 46rem; margin: 4rem auto; padding: 0 1.25rem; line-height: 1.55; }
@@ -23,14 +23,14 @@
 </head>
 <body>
     <header>
-        <h1>{{ team.name }}</h1>
+        <h1>{{ snapshot.team_name }}</h1>
         <span class="meta">Current status</span>
     </header>
 
     <main>
         <h2>Services</h2>
         <ul>
-            {% for service in services %}
+            {% for service in snapshot.services %}
             <li>
                 <span>{{ service.name }}</span>
                 <span class="status status-{{ service.status }}">{{ service.status }}</span>
@@ -39,10 +39,10 @@
         </ul>
 
         <h2>Active incidents</h2>
-        {% if incidents|length == 0 %}
+        {% if snapshot.incidents|length == 0 %}
         <p class="empty">All systems operational.</p>
         {% endif %}
-        {% for incident in incidents %}
+        {% for incident in snapshot.incidents %}
         <article class="incident">
             <h3>{{ incident.title }}</h3>
             <p class="meta">{{ incident.status }} · {{ incident.impact }} impact · started {{ incident.started_at }}</p>
