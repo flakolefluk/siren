@@ -193,7 +193,7 @@ Status legend: **✅ first-party**, **🟡 first-party with a caveat**, **🔧 b
 - Rules: stable `name`, IDs not models for mutable rows, unique step names, deterministic branching inside steps.
 - Testing: memory store, fake starts, run in test, test waits/resumes.
 
-**Implication:** The incident lifecycle and postmortem approval are a natural fit, but **workflow steps are not distributed transactions**. Any external side effect (email, charge, webhook) needs an idempotency key.
+**Implication:** The incident lifecycle and postmortem approval are a natural fit, but **workflow steps are not distributed transactions**. The docs are explicit: if a worker crashes after a step completes external work but before the result is recorded, the step runs again. Use `workflow::current_step().key()` (run ID + step name) as an idempotency key for payments, emails, and webhooks.
 
 ### 4.8 Scheduling, events, tasks
 
@@ -362,7 +362,7 @@ These are the things that could bite us. They are not reasons to reject the fram
 6. What is the support/SLA for beta users? Is there a private channel for bugs?
 7. How are security advisories published? Is there a dependency audit policy?
 8. What is the intended pattern for multi-tenant isolation? Context + policies + explicit filters, or something more?
-9. How do workflow steps behave under a worker crash between the external effect and the checkpoint? What is the official idempotency guidance?
+9. How do workflow steps behave under a worker crash between the external effect and the checkpoint? The docs say the step re-runs; `workflow::current_step().key()` is the intended idempotency key. We need to verify the key is stable across retries in practice.
 10. What is the recommended production queue for 10k+ fan-out: database, Redis, SQS, or Cloud?
 11. How stable are the ORM macros and typed columns across 0.x?
 12. Are there reference applications or production case studies beyond the docs?

@@ -3,7 +3,7 @@ use laravel::model::{create, update};
 use laravel::time::Timestamp;
 
 use crate::models::{Impact, Incident, IncidentStatus, IncidentUpdate, Team};
-use crate::workflows::IncidentUpdateFanOut;
+use crate::workflows::{IncidentLifecycle, IncidentUpdateFanOut};
 
 #[derive(Debug, thiserror::Error, Status)]
 #[error("An incident cannot move from {from:?} to {to:?}")]
@@ -14,7 +14,7 @@ pub struct InvalidTransition {
 }
 
 pub async fn declare(team: &Team, title: &str, impact: Impact) -> laravel::Result<Incident> {
-    create!(Incident {
+    let incident = create!(Incident {
         team_id: team.id,
         title: title.to_owned(),
         status: IncidentStatus::Investigating,
@@ -22,7 +22,16 @@ pub async fn declare(team: &Team, title: &str, impact: Impact) -> laravel::Resul
         started_at: laravel::now(),
         resolved_at: None::<Timestamp>,
     })
-    .await
+    .await?;
+
+    IncidentLifecycle {
+        incident_id: incident.id,
+    }
+    .start()
+    .unique(format!("incident.{}.lifecycle", incident.id))
+    .await?;
+
+    Ok(incident)
 }
 
 pub async fn publish_update(

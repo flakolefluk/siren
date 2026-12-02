@@ -44,8 +44,9 @@ The Phase 0 vertical slice is live in [`siren/`](siren):
 - Public status page at `/siren`
 - Typed incident state machine
 - Durable subscriber fan-out workflow
+- Durable incident lifecycle workflow with sleeps, postmortem approval, and timeout escalation
 - Queued email delivery with idempotent delivery rows
-- 10 passing tests
+- 15 passing tests
 - Local release smoke test: **2,733 req/s**, p95 **33 ms**, 0 failures, ~29 MB RSS
 - Release build: **2m 09s**, **62 MB** binary
 

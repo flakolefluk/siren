@@ -33,17 +33,20 @@ This checklist turns [`phase-0-spike.md`](phase-0-spike.md) into concrete, runna
 - [x] Public page lists services and only unresolved incidents
 - [x] Console commands: `incidents:declare`, `incidents:update`
 - [x] Durable fan-out workflow (`incidents.update-fanout`)
+- [x] Durable incident lifecycle workflow (`incidents.lifecycle`) with 30-minute and 24-hour sleeps
+- [x] Postmortem approval wait with typed token, 7-day timeout, and escalation
+- [x] Duplicate start protection and duplicate resume no-op
 - [x] Idempotent delivery creation (`incident-update:{id}:subscription:{id}`)
 - [x] Queued delivery job with retries/backoff on the `notifications` queue
 - [x] Email delivery through the `log` mailer (Resend-ready)
 - [x] Subscriber verification check before sending
 - [x] Tenant-scoped fan-out (a subscriber only receives their team's updates)
-- [x] Tests: 10 passing (`cargo test`)
+- [x] Tests: 15 passing (`cargo test`)
 
 ### Evidence
 
 ```text
-cargo test                       10 passed
+cargo test                       15 passed
 npm run types:check              passed
 npm run check                    passed (12 files formatted, 5 files linted)
 cargo fmt --check                passed
@@ -74,6 +77,21 @@ Elevated database latency
 identified · major impact · started 2026-12-02T00:25:45.942539Z
 ```
 
+Lifecycle run:
+
+```text
+laravel incidents:declare siren "Lifecycle probe" --impact minor
+laravel queue:work --queue=notifications,default --stop-when-empty
+# workflow incidents.lifecycle  23.3ms
+# step "alert responders" completed, tries=1
+# run status=waiting, wake_at=+30m
+
+# After making the sleep due and running workflow:recover:
+# step "request update" completed, tries=1
+# step "alert responders" still tries=1 (not replayed)
+# run sleeping for the 24h postmortem grace period
+```
+
 ---
 
 ## 2. Experiment status
@@ -82,7 +100,7 @@ identified · major impact · started 2026-12-02T00:25:45.942539Z
 | --- | --- | --- | --- |
 | E1 | Build and iteration speed | **Partial** | Incremental dev build `0.23s`; release build `2m09s`; release binary `62 MB`; disk after release build `4.1 GB free` |
 | E2 | Public page throughput | **Partial** | Local `ab`: 5,000 requests, 50 concurrent, **2,733 req/s**, p95 **33 ms**, p99 **71 ms**, 0 failures; RSS 29 MB idle / 59 MB after. Needs Laravel Cloud 1k/5k run and cache headers |
-| E3 | Workflow crash semantics | **Not started** | Need a sleep/wait workflow, 100 worker kill/restart cycles, duplicate webhook test |
+| E3 | Workflow crash semantics | **Partial** | Lifecycle workflow sleeps/waits; 5 tests prove no step replay across advances, duplicate start returns existing, duplicate resume is `NotFound`, 7-day timeout escalates; real DB worker resumed after manual wake with `alert responders` still `tries=1`. Still need a true `kill -9` between external effect and checkpoint, plus `workflow::current_step().key()` idempotency test |
 | E4 | 10k fan-out | **Partial** | 3 subscribers end-to-end; need 10k seeded deliveries and database/Redis/SQS comparison |
 | E5 | Realtime | **Not started** | Needs `reverb` feature, Echo client, 1k connections, SSE fallback |
 | E6 | Search | **Not started** | Needs `search` feature, pgvector, 10k incidents, embedder |

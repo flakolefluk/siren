@@ -13,8 +13,9 @@ This is a **spike**, not the production app. It exists to validate framework beh
 - Incident state machine with explicit transitions
 - Console commands to declare and update incidents
 - Durable fan-out workflow with idempotent delivery rows
+- Durable incident lifecycle workflow with sleeps, postmortem approval, and timeout escalation
 - Queued email delivery with retries and backoff
-- 10 passing tests
+- 15 passing tests
 
 ## Setup
 
@@ -63,6 +64,7 @@ npm run check
 - `src/models/` — typed models, enums, factories
 - `src/actions/incidents.rs` — declare/update domain actions
 - `src/workflows/incident_update_fan_out.rs` — durable fan-out
+- `src/workflows/incident_lifecycle.rs` — sleeps, postmortem approval, escalation
 - `src/jobs/deliver_notification.rs` — email delivery worker
 - `src/http/handlers/status_pages.rs` — public status page
 - `resources/views/status_page.html` — Jinja status page
