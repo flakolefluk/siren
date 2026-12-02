@@ -119,8 +119,15 @@ laravel queue:work --queue=notifications --stop-when-empty
 ```text
 # prepared incident update deliveries update_id=3 deliveries=10003
 # workflow incidents.update-fanout  642.5ms
-# real 58.33s to send 10,003 deliveries
+# real 58.33s to send 10,003 deliveries (concurrency 1)
 # failed_jobs: 0
+```
+
+Redis worker concurrency:
+
+```text
+# concurrency 4: real 9.22s  (~1,086 deliveries/s), 10,003 sent, 0 failed
+# concurrency 8: real 7.90s  (~1,266 deliveries/s), 10,003 sent, 0 failed
 ```
 
 Deterministic kill-9 idempotency probe:
@@ -151,7 +158,7 @@ SIREN_SPIKE_CRASH_WINDOW_MS=5000 ./target/debug/siren queue:work --queue=default
 | E1 | Build and iteration speed | **Partial** | Incremental dev build `0.23s`; release build `2m09s`; release binary `62 MB`; disk after release build `4.1 GB free` |
 | E2 | Public page throughput | **Partial** | Local `ab` after snapshot caching: 5,000 requests, 50 concurrent, **3,006 req/s**, p95 **23 ms**, p99 **27 ms**, 0 failures; RSS ~56 MB. Also 10,000 requests at 100 concurrent: 2,780 req/s, p95 66 ms. Needs Laravel Cloud 1k/5k sustained run and ETag |
 | E3 | Workflow crash semantics | **Done locally** | Lifecycle sleeps/waits; 5 tests prove no step replay across advances, duplicate start returns existing, duplicate resume is `NotFound`, 7-day timeout escalates; delivery job is idempotent on retry and sends `Idempotency-Key: delivery:{id}`. Deterministic kill-9 probe: effect row written, worker SIGKILLed, 60s lease expired, workflow resumed and completed with **one** effect row and key `{run_id}:record external effect`. Still need a provider-level duplicate check against Resend |
-| E4 | 10k fan-out | **Done locally** | 10,003 deliveries: database queue prepared + enqueued in **736 ms**, sent in **91.09 s** (~110/s); Redis queue **642.5 ms**, **58.33 s** (~172/s). One worker, log mailer, 0 failed jobs. Still need SQS/Cloud and concurrency 4/8/16 |
+| E4 | 10k fan-out | **Done locally** | 10,003 deliveries, 0 failures. Database queue: prepare+enqueue **736 ms**, send **91.09 s** (~110/s). Redis: **642 ms**, send **58.33 s** at concurrency 1 (~172/s), **9.22 s** at concurrency 4 (~1,086/s), **7.90 s** at concurrency 8 (~1,266/s). Still need SQS/Cloud and per-delivery p95 |
 | E5 | Realtime | **Not started** | Needs `reverb` feature, Echo client, 1k connections, SSE fallback |
 | E6 | Search | **Not started** | Needs `search` feature, pgvector, 10k incidents, embedder |
 | E7 | Deploy/observe | **Not started** | Needs Laravel Cloud preview env, `/up`, OTLP, scale-to-zero |
@@ -234,7 +241,8 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 - [x] Run with `database` and `redis` (port 6380) queues.
 - [ ] Run with SQS/Cloud queues.
 - [x] Measure enqueue time, send time, duplicates, failure count.
-- [ ] Tune worker concurrency 4/8/16 and measure delivery p95.
+- [x] Tune worker concurrency 1/4/8 and measure total send time.
+- [ ] Instrument per-delivery p95 latency.
 
 ### E5 — Realtime
 

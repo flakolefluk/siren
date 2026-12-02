@@ -56,6 +56,7 @@ laravel incidents:declare siren "Load test incident" --impact major
 laravel incidents:update 3 identified "Fan-out to ten thousand subscribers."
 laravel queue:work --queue=default --stop-when-empty
 laravel queue:work --queue=notifications --stop-when-empty
+# add --concurrency=4 or --concurrency=8 for the Redis benchmark
 ```
 
 `laravel dev` starts a worker that listens to both `notifications` and `default` queues. If you run a worker manually, pass `--queue=notifications,default`.

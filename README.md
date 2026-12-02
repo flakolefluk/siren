@@ -46,7 +46,7 @@ The Phase 0 vertical slice is live in [`siren/`](siren):
 - Durable subscriber fan-out workflow
 - Durable incident lifecycle workflow with sleeps, postmortem approval, and timeout escalation
 - Queued email delivery with idempotent delivery rows
-- 10k fan-out: **91.09s** on the database queue, **58.33s** on Redis, 0 failed deliveries
+- 10k fan-out: **91.09s** on the database queue; **58.33s / 9.22s / 7.90s** on Redis at concurrency 1 / 4 / 8, 0 failed deliveries
 - 16 passing tests
 - Local release smoke test after snapshot caching: **3,006 req/s**, p95 **23 ms**, p99 **27 ms**, 0 failures, ~56 MB RSS
 - Release build: **2m 09s**, **62 MB** binary
