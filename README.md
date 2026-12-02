@@ -51,7 +51,7 @@ The Phase 0 vertical slice is live in [`siren/`](siren):
 - Local release smoke test after snapshot caching: **3,006 req/s**, p95 **23 ms**, p99 **27 ms**, 0 failures, ~56 MB RSS
 - Release build: **2m 09s**, **62 MB** binary
 
-What is still open: Cloud benchmark, a deterministic kill-9 workflow test, SQS/Cloud fan-out and worker concurrency, Reverb, pgvector search, Cloud deploy, and upgrade cost. See [`docs/phase-0-checklist.md`](docs/phase-0-checklist.md).
+What is still open: Cloud benchmark, SQS/Cloud fan-out and worker concurrency, Reverb, pgvector search, Cloud deploy, upgrade cost, and provider-level duplicate suppression against Resend. See [`docs/phase-0-checklist.md`](docs/phase-0-checklist.md).
 
 ## Working name
 

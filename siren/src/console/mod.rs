@@ -1,6 +1,7 @@
 mod incidents;
 mod inspire;
 mod spike;
+mod spike_probe;
 
 use laravel::schedule::{self, Schedule};
 

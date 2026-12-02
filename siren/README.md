@@ -60,6 +60,19 @@ laravel queue:work --queue=notifications --stop-when-empty
 
 `laravel dev` starts a worker that listens to both `notifications` and `default` queues. If you run a worker manually, pass `--queue=notifications,default`.
 
+## Crash probe
+
+Deterministic idempotency test for a workflow step that performs an external effect:
+
+```bash
+SIREN_SPIKE_CRASH_WINDOW_MS=5000 ./target/debug/siren spike:probe kill-test
+SIREN_SPIKE_CRASH_WINDOW_MS=5000 ./target/debug/siren queue:work --queue=default
+# observe the row in spike_probe_effects, then kill -9 the worker
+# wait 60s for the lease, restart the worker, and confirm one effect row
+```
+
+The step key is stable across retries (`{run_id}:{step_name}`), so `insert_or_ignore` writes exactly one effect. See `docs/phase-0-checklist.md` for the full run.
+
 ## Verify
 
 ```bash

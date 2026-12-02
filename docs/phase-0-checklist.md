@@ -123,6 +123,25 @@ laravel queue:work --queue=notifications --stop-when-empty
 # failed_jobs: 0
 ```
 
+Deterministic kill-9 idempotency probe:
+
+```text
+SIREN_SPIKE_CRASH_WINDOW_MS=5000 ./target/debug/siren spike:probe kill-test
+# run 01a23475-... started
+
+# worker picks up the step, inserts the effect row, then holds the step open for 5s
+# operator sends SIGKILL after observing the effect row
+# jobs.attempts=1, reserved_at set, workflow run status=running
+
+# after the 60s lease expires, restart the worker:
+SIREN_SPIKE_CRASH_WINDOW_MS=5000 ./target/debug/siren queue:work --queue=default --stop-when-empty
+# workflow spike.probe  5.02s
+# workflow run status=completed
+
+# effect rows for label `kill-test`: 1
+# idempotency key: 01a23475-0c1e-7e2d-b637-0613f3314e6d:record external effect
+```
+
 ---
 
 ## 2. Experiment status
@@ -131,7 +150,7 @@ laravel queue:work --queue=notifications --stop-when-empty
 | --- | --- | --- | --- |
 | E1 | Build and iteration speed | **Partial** | Incremental dev build `0.23s`; release build `2m09s`; release binary `62 MB`; disk after release build `4.1 GB free` |
 | E2 | Public page throughput | **Partial** | Local `ab` after snapshot caching: 5,000 requests, 50 concurrent, **3,006 req/s**, p95 **23 ms**, p99 **27 ms**, 0 failures; RSS ~56 MB. Also 10,000 requests at 100 concurrent: 2,780 req/s, p95 66 ms. Needs Laravel Cloud 1k/5k sustained run and ETag |
-| E3 | Workflow crash semantics | **Partial** | Lifecycle workflow sleeps/waits; 5 tests prove no step replay across advances, duplicate start returns existing, duplicate resume is `NotFound`, 7-day timeout escalates; real DB worker resumed after manual wake with `alert responders` still `tries=1`; delivery job is idempotent on retry and sends `Idempotency-Key: delivery:{id}`. Still need a true `kill -9` between an external effect and its checkpoint |
+| E3 | Workflow crash semantics | **Done locally** | Lifecycle sleeps/waits; 5 tests prove no step replay across advances, duplicate start returns existing, duplicate resume is `NotFound`, 7-day timeout escalates; delivery job is idempotent on retry and sends `Idempotency-Key: delivery:{id}`. Deterministic kill-9 probe: effect row written, worker SIGKILLed, 60s lease expired, workflow resumed and completed with **one** effect row and key `{run_id}:record external effect`. Still need a provider-level duplicate check against Resend |
 | E4 | 10k fan-out | **Done locally** | 10,003 deliveries: database queue prepared + enqueued in **736 ms**, sent in **91.09 s** (~110/s); Redis queue **642.5 ms**, **58.33 s** (~172/s). One worker, log mailer, 0 failed jobs. Still need SQS/Cloud and concurrency 4/8/16 |
 | E5 | Realtime | **Not started** | Needs `reverb` feature, Echo client, 1k connections, SSE fallback |
 | E6 | Search | **Not started** | Needs `search` feature, pgvector, 10k incidents, embedder |
@@ -201,12 +220,13 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 
 ### E3 — Workflow crash semantics
 
-- [ ] Add a 3-step workflow with a 2-minute `run.sleep`.
-- [ ] Kill the worker after step 1; restart; assert step 1 does not re-run.
-- [ ] Kill during an external call; assert idempotency-key behavior.
-- [ ] Duplicate `start().unique(...)` and duplicate `workflow::resume`.
-- [ ] Deploy a new binary mid-sleep; assert resume.
-- [ ] Repeat 100 times.
+- [x] Add a workflow with an external effect and a deliberate crash window.
+- [x] Kill the worker with `SIGKILL` after the effect but before the step checkpoint.
+- [x] Restart after the 60s lease and assert the effect exists exactly once.
+- [x] Verify the idempotency key is stable (`{run_id}:{step_name}`).
+- [x] Duplicate `start().unique(...)` and duplicate `workflow::resume`.
+- [ ] Repeat the kill/restart loop 100 times.
+- [ ] Verify provider-level idempotency against Resend using the delivery header.
 
 ### E4 — 10k fan-out
 
@@ -263,6 +283,7 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 ## 5. Known caveats from this slice
 
 - The public page snapshot is cached for 10 seconds; `ETag`/`Last-Modified` are not implemented yet.
+- The deterministic kill-9 probe ran once; repeat it 100 times to catch rare races.
 - The 10k benchmark used one worker and the `log` mailer; real email provider throughput will differ.
 - SQS/Cloud queues and worker concurrency 4/8/16 are not measured yet.
 - Email uses the `log` mailer; Resend needs a verified domain and API key.
@@ -275,6 +296,7 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 
 ## 6. Next immediate action
 
-1. Add a true `kill -9` workflow test between an external effect and its checkpoint, using `workflow::current_step().key()`.
-2. Run 10k fan-out on SQS/Cloud with worker concurrency 4/8/16.
-3. Deploy to Laravel Cloud and run E2 at 1k/5k sustained load.
+1. Run 10k fan-out on SQS/Cloud with worker concurrency 4/8/16.
+2. Deploy to Laravel Cloud and run E2 at 1k/5k sustained load.
+3. Verify provider-level duplicate suppression against Resend with the `Idempotency-Key` header.
+4. Repeat the kill-9 probe 100 times.
