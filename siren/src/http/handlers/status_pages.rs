@@ -1,7 +1,6 @@
 use laravel::cache;
 use laravel::prelude::*;
 use laravel::time::Timestamp;
-use laravel::view::View;
 use serde::{Deserialize, Serialize};
 
 use crate::models::{Impact, Incident, IncidentStatus, Service, ServiceStatus, Team};
@@ -31,7 +30,7 @@ pub struct StatusPageIncident {
     pub updated_at: Timestamp,
 }
 
-pub async fn show(team: Team) -> laravel::Result<View> {
+pub async fn show(team: Team, request: Request) -> laravel::Result<Response> {
     let team_id = team.id;
     let team_name = team.name.clone();
 
@@ -43,6 +42,10 @@ pub async fn show(team: Team) -> laravel::Result<View> {
 
     let etag = format!("\"{}\"", snapshot.version);
 
+    if request.header("if-none-match").is_some_and(|value| value == etag) {
+        return Ok(StatusCode::NOT_MODIFIED.into_response());
+    }
+
     Ok(view("status_page", data! { snapshot })
         .with_header("etag", etag)
         .with_headers([
@@ -51,7 +54,8 @@ pub async fn show(team: Team) -> laravel::Result<View> {
                 "public, max-age=10, s-maxage=10, stale-while-revalidate=60",
             ),
             ("x-content-type-options", "nosniff"),
-        ]))
+        ])
+        .into_response())
 }
 
 async fn build_snapshot(team_id: i64, team_name: String) -> laravel::Result<StatusPageSnapshot> {

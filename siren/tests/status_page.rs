@@ -33,12 +33,17 @@ async fn the_public_page_lists_services_and_active_incidents(app: Application) -
 
     let response = app.get(format!("/{}", team.slug)).await;
     response.assert_ok();
-    assert!(response.header("etag").is_some());
+    let etag = response.header("etag").expect("the status page has an ETag").to_owned();
     assert!(
         response
             .header("cache-control")
             .is_some_and(|value| value.contains("stale-while-revalidate"))
     );
+
+    app.get(format!("/{}", team.slug))
+        .header("if-none-match", &etag)
+        .await
+        .assert_status(304);
 
     Ok(())
 }

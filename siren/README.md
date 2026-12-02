@@ -17,7 +17,7 @@ This is a **spike**, not the production app. It exists to validate framework beh
 - Queued email delivery with retries and backoff
 - Public Reverb broadcast + private team channel
 - pgvector keyword/semantic/hybrid search over incidents
-- Public page sends `ETag` + `Cache-Control`
+- Public page sends `ETag` + `Cache-Control` with 304 revalidation
 - Session login, memberships, incident policies, login rate limiting
 - Bearer-token API guard
 - 10k load-test subscriber seeder and bulk delivery creation

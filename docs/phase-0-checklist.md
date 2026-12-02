@@ -31,7 +31,7 @@ This checklist turns [`phase-0-spike.md`](phase-0-spike.md) into concrete, runna
 - [x] Explicit incident state machine (`can_transition_to`)
 - [x] Public status page at `/{team-slug}` using a Jinja view
 - [x] Public page snapshot cached for 10 seconds with invalidation on incident changes
-- [x] Public page sends `Cache-Control: public, max-age=10, s-maxage=10, stale-while-revalidate=60` and an `ETag`
+- [x] Public page sends `Cache-Control: public, max-age=10, s-maxage=10, stale-while-revalidate=60` and an `ETag` with `304` revalidation
 - [x] Public page lists services and only unresolved incidents
 - [x] Console commands: `incidents:declare`, `incidents:update`
 - [x] Durable fan-out workflow (`incidents.update-fanout`)
@@ -282,7 +282,7 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 ### E2 — Cloud throughput
 
 - [x] Add an `ETag` header derived from the snapshot version.
-- [ ] Handle `If-None-Match` with a `304 Not Modified` response.
+- [x] Handle `If-None-Match` with a `304 Not Modified` response.
 - [ ] Run `ab`/k6 at 50, 1k, and 5k req/s for 5–10 minutes on Laravel Cloud.
 - [ ] Record p50/p95/p99, RSS, CPU, cache hit rate, wake time.
 - [ ] Compare against a minimal Laravel PHP page on the same plan.
@@ -364,7 +364,7 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 
 ## 5. Known caveats from this slice
 
-- The public page snapshot is cached for 10 seconds and has an ETag, but conditional `If-None-Match` requests still render a full 200 response.
+- The public page snapshot is cached for 10 seconds and supports `ETag`/`304`; `Last-Modified` is not implemented.
 - The deterministic kill-9 probe ran once; repeat it 100 times to catch rare races.
 - The Reverb verification used one public-channel client and a 1k-connection load test; reconnect and Inertia live props are not tested.
 - Auth has no email verification or password reset UI yet; API tokens are single-token per user.
