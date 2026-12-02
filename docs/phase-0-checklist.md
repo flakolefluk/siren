@@ -31,7 +31,7 @@ This checklist turns [`phase-0-spike.md`](phase-0-spike.md) into concrete, runna
 - [x] Explicit incident state machine (`can_transition_to`)
 - [x] Public status page at `/{team-slug}` using a Jinja view
 - [x] Public page snapshot cached for 10 seconds with invalidation on incident changes
-- [x] Public page sends `Cache-Control: public, max-age=10, s-maxage=10, stale-while-revalidate=60`
+- [x] Public page sends `Cache-Control: public, max-age=10, s-maxage=10, stale-while-revalidate=60` and an `ETag`
 - [x] Public page lists services and only unresolved incidents
 - [x] Console commands: `incidents:declare`, `incidents:update`
 - [x] Durable fan-out workflow (`incidents.update-fanout`)
@@ -49,15 +49,16 @@ This checklist turns [`phase-0-spike.md`](phase-0-spike.md) into concrete, runna
 - [x] Local Reverb server + WebSocket client verified end-to-end
 - [x] 1,000 concurrent Reverb subscribers (0 failures)
 - [x] pgvector search: keyword, semantic, and hybrid over 10k incidents
-- [x] Session login/logout, memberships, and compile-time-checked incident policies
+- [x] Session login/logout with per-email/IP rate limiting
+- [x] Membership authorization plus bearer-token API guard
 - [x] Authenticated incident JSON routes with cross-tenant 404 and viewer 403 tests
 - [x] 10k load-test subscriber seeder (`spike:seed-subscribers`)
-- [x] Tests: 27 passing (`cargo test`)
+- [x] Tests: 31 passing (`cargo test`)
 
 ### Evidence
 
 ```text
-cargo test                       27 passed
+cargo test                       31 passed
 npm run types:check              passed
 npm run check                    passed (12 files formatted, 5 files linted)
 cargo fmt --check                passed
@@ -203,6 +204,10 @@ GET  /app/incidents/1                       404 for another team's user
 POST /app/incidents/1/updates               403 for a viewer
 GET  /app/incidents/1                       302 -> /login for a guest
 POST /login (wrong password)                302 back with email error
+POST /login (6th failed attempt)            429 Too Many Requests
+GET  /api/incidents/1 (Bearer token)        200
+GET  /api/incidents/1 (no/bad token)        401
+GET  /api/incidents/1 (other team token)    404
 ```
 
 ---
@@ -219,7 +224,7 @@ POST /login (wrong password)                302 back with email error
 | E6 | Search | **Done locally** | pgvector + HNSW on `incidents.embedding`; keyword/semantic/hybrid over 10,000 incidents: **94.6 ms / 23.5 ms / 156.4 ms**; tenant-scoped filter test passes; import 10k in 53.47s. Uses a deterministic local bag-of-words embedder, so relevance quality is not validated yet |
 | E7 | Deploy/observe | **Not started** | Needs Laravel Cloud preview env, `/up`, OTLP, scale-to-zero |
 | E8 | Upgrade cost | **Not started** | Pin `0.1.4`; run when `0.1.5+` lands |
-| E9 | Tenant isolation | **Done locally** | Memberships + session login + async `IncidentPolicy`; authenticated JSON routes; tests cover owner update, viewer 403, cross-tenant 404, guest redirect, valid login, invalid credentials. No API token guard yet |
+| E9 | Tenant isolation | **Done locally** | Memberships + session login + async `IncidentPolicy`; bearer-token API guard; tests cover owner update, viewer 403, cross-tenant 404, guest redirect, valid login, invalid credentials, login 429, API 401/200/404. Email verification and password reset UI are not built |
 | E10 | Agent delivery | **Partial** | The slice was built with the installed skills; measure a fresh agent PR next |
 
 ---
@@ -276,7 +281,8 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 
 ### E2 — Cloud throughput
 
-- [ ] Add an `ETag`/`Last-Modified` header derived from the snapshot version.
+- [x] Add an `ETag` header derived from the snapshot version.
+- [ ] Handle `If-None-Match` with a `304 Not Modified` response.
 - [ ] Run `ab`/k6 at 50, 1k, and 5k req/s for 5–10 minutes on Laravel Cloud.
 - [ ] Record p50/p95/p99, RSS, CPU, cache hit rate, wake time.
 - [ ] Compare against a minimal Laravel PHP page on the same plan.
@@ -343,9 +349,10 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 - [x] Add `IncidentPolicy` with `view` and `update` abilities.
 - [x] Add authenticated incident JSON routes.
 - [x] Add cross-tenant HTTP tests (404, not 403).
-- [ ] Add API token guard for integrations.
-- [ ] Rate-limit login attempts.
+- [x] Add bearer-token API guard and token issuance command.
+- [x] Rate-limit login attempts.
 - [ ] Add email verification and password reset UI.
+- [ ] Add status page and postmortem policies.
 
 ### E10 — Agent delivery
 
@@ -357,10 +364,10 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 
 ## 5. Known caveats from this slice
 
-- The public page snapshot is cached for 10 seconds; `ETag`/`Last-Modified` are not implemented yet.
+- The public page snapshot is cached for 10 seconds and has an ETag, but conditional `If-None-Match` requests still render a full 200 response.
 - The deterministic kill-9 probe ran once; repeat it 100 times to catch rare races.
 - The Reverb verification used one public-channel client and a 1k-connection load test; reconnect and Inertia live props are not tested.
-- Auth is session-only for now; API tokens and login rate limiting are not implemented.
+- Auth has no email verification or password reset UI yet; API tokens are single-token per user.
 - The search relevance benchmark uses a deterministic bag-of-words embedder, not a real embedding model.
 - The 10k benchmark used one worker and the `log` mailer; real email provider throughput will differ.
 - SQS/Cloud queues and worker concurrency 4/8/16 are not measured yet.
@@ -375,7 +382,7 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 ## 6. Next immediate action
 
 1. Wire Inertia live props and compare SSE; test Reverb reconnect after deploy.
-2. Add API token auth + login rate limiting + email verification.
+2. Add email verification, password reset, and status-page/postmortem policies.
 3. Replace the local embedder with a real provider and hand-label search relevance.
 4. Run 10k fan-out on SQS/Cloud with worker concurrency 4/8/16.
 5. Deploy to Laravel Cloud and run E2 at 1k/5k sustained load.

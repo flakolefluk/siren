@@ -14,6 +14,8 @@ pub struct User {
     pub password: PasswordHash,
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
+    #[serde(skip)]
+    pub api_token: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -28,6 +30,7 @@ impl UserFactory {
             email: fake.unique().email(),
             email_verified_at: laravel::now(),
             password: "password",
+            api_token: None::<String>,
         })
     }
 

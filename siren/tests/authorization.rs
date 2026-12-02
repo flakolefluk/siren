@@ -127,3 +127,20 @@ async fn invalid_credentials_return_to_the_login_form(app: Application) -> larav
 
     Ok(())
 }
+
+#[laravel::test]
+async fn login_attempts_are_rate_limited(app: Application) -> laravel::Result<()> {
+    for _ in 0..5 {
+        app.post("/login")
+            .form([("email", "nobody@example.com"), ("password", "wrong")])
+            .await
+            .assert_redirect();
+    }
+
+    app.post("/login")
+        .form([("email", "nobody@example.com"), ("password", "wrong")])
+        .await
+        .assert_status(429);
+
+    Ok(())
+}

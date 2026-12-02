@@ -31,6 +31,15 @@ async fn the_public_page_lists_services_and_active_incidents(app: Application) -
         .assert_see("Elevated database latency")
         .assert_dont_see("Resolved maintenance window");
 
+    let response = app.get(format!("/{}", team.slug)).await;
+    response.assert_ok();
+    assert!(response.header("etag").is_some());
+    assert!(
+        response
+            .header("cache-control")
+            .is_some_and(|value| value.contains("stale-while-revalidate"))
+    );
+
     Ok(())
 }
 

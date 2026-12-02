@@ -17,9 +17,11 @@ This is a **spike**, not the production app. It exists to validate framework beh
 - Queued email delivery with retries and backoff
 - Public Reverb broadcast + private team channel
 - pgvector keyword/semantic/hybrid search over incidents
-- Session login, memberships, and incident policies
+- Public page sends `ETag` + `Cache-Control`
+- Session login, memberships, incident policies, login rate limiting
+- Bearer-token API guard
 - 10k load-test subscriber seeder and bulk delivery creation
-- 27 passing tests
+- 31 passing tests
 
 ## Setup
 
@@ -72,6 +74,13 @@ laravel queue:work --queue=notifications --stop-when-empty
 - `POST /app/incidents/{incident}/updates` — authenticated JSON update
 
 Policies return `404` across tenant boundaries and `403` for viewers.
+
+Issue a bearer token for the API:
+
+```bash
+laravel auth:issue-token test@example.com
+curl -H "Authorization: Bearer <token>" http://127.0.0.1:8000/api/incidents/1
+```
 
 ## Search
 
