@@ -1,0 +1,80 @@
+use laravel::model::{Faker, IntoCreate, create, factory, model};
+use laravel::prelude::*;
+use laravel::time::Timestamp;
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum IncidentStatus {
+    Investigating,
+    Identified,
+    Monitoring,
+    Resolved,
+}
+
+impl IncidentStatus {
+    pub fn can_transition_to(self, next: Self) -> bool {
+        matches!(
+            (self, next),
+            (Self::Investigating, Self::Identified)
+                | (Self::Investigating, Self::Monitoring)
+                | (Self::Investigating, Self::Resolved)
+                | (Self::Identified, Self::Monitoring)
+                | (Self::Identified, Self::Resolved)
+                | (Self::Monitoring, Self::Resolved)
+        )
+    }
+
+    pub fn is_resolved(self) -> bool {
+        matches!(self, Self::Resolved)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum Impact {
+    Minor,
+    Major,
+    Critical,
+}
+
+#[model]
+pub struct Incident {
+    pub id: i64,
+    pub team_id: i64,
+    pub title: String,
+    pub status: IncidentStatus,
+    pub impact: Impact,
+    pub started_at: Timestamp,
+    pub resolved_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[factory(Incident)]
+pub struct IncidentFactory;
+
+impl IncidentFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<Incident> {
+        create!(Incident {
+            team_id: 1,
+            title: fake.sentence(),
+            status: IncidentStatus::Investigating,
+            impact: Impact::Minor,
+            started_at: laravel::now(),
+            resolved_at: None::<Timestamp>,
+        })
+    }
+
+    pub fn for_team(self, team_id: i64) -> Self {
+        self.state(move |incident, _| incident.team_id(team_id))
+    }
+
+    pub fn resolved(self) -> Self {
+        self.state(|incident, _| {
+            incident
+                .status(IncidentStatus::Resolved)
+                .resolved_at(Some(laravel::now()))
+        })
+    }
+}

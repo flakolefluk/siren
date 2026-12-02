@@ -1,0 +1,62 @@
+# Siren
+
+**Status pages and incident communications for teams that can’t afford to be down.**
+
+This repository currently contains the **plan** for Siren, a Laravel Rust (beta) pilot. No application code has been scaffolded yet.
+
+## Why this project exists
+
+Siren is deliberately chosen to stress the parts of Laravel Rust that matter:
+
+- Public status pages that are idle most of the time and then spike 100x during an incident.
+- Multi-day incident lifecycles, subscriber fan-out, and postmortem approvals that need durable workflows.
+- Compile-time-checked models and policies for tenant isolation and irreversible incident state changes.
+- Real-time updates, hybrid search over past incidents, and feature-flagged rollouts.
+- A small team that wants Laravel’s batteries (auth, queues, Inertia, testing, agent skills) without PHP’s runtime economics.
+
+If Laravel Rust can carry Siren, it can carry most of our future product surface. If it can’t, we want to know in one week, not one year.
+
+## Read the plan
+
+| Document | What it covers |
+| --- | --- |
+| [`docs/project-plan.md`](docs/project-plan.md) | Product thesis, scope, architecture, data model, flows, milestones, metrics, risks |
+| [`docs/framework-assessment.md`](docs/framework-assessment.md) | What the Laravel Rust docs actually say, capability ledger, beta constraints, open questions |
+| [`docs/adr/0001-adopt-laravel-rust.md`](docs/adr/0001-adopt-laravel-rust.md) | The framework decision record and alternatives |
+| [`docs/phase-0-spike.md`](docs/phase-0-spike.md) | The one-week validation spike with pass/fail gates |
+| [`docs/phase-0-checklist.md`](docs/phase-0-checklist.md) | Live execution checklist and the evidence collected so far |
+
+## Two ways to run this plan
+
+- **Internal first (recommended):** build Siren for our own services, dogfood it for 4 weeks, then invite three design partners. Lower risk, same framework evidence.
+- **Product first:** go straight to a design-partner beta with the scope in the project plan. Faster learning, more support burden.
+
+Both paths use the same Phase 0 gates. The only difference is who sees the first incident.
+
+## The one-paragraph version
+
+Build **Siren**: a multi-tenant status page and incident communications product. Public pages are server-rendered and cached for burst traffic; the internal responder console is Inertia + React. Incidents are state machines backed by typed models; every update fans out to email/SMS/Slack through queued jobs; a durable workflow nags responders for updates, waits for postmortem approval, and survives deploys. Past incidents are searchable by keyword and meaning. A one-week Phase 0 spike validates build times, throughput, workflow semantics under crash, fan-out, realtime, search, deployment, and upgrade cost before we commit.
+
+## Spike status
+
+The Phase 0 vertical slice is live in [`siren/`](siren):
+
+- Public status page at `/siren`
+- Typed incident state machine
+- Durable subscriber fan-out workflow
+- Queued email delivery with idempotent delivery rows
+- 10 passing tests
+- Local release smoke test: **2,733 req/s**, p95 **33 ms**, 0 failures, ~29 MB RSS
+- Release build: **2m 09s**, **62 MB** binary
+
+What is still open: constant-load/Cloud benchmark, workflow crash semantics, 10k fan-out, Reverb, pgvector search, Cloud deploy, and upgrade cost. See [`docs/phase-0-checklist.md`](docs/phase-0-checklist.md).
+
+## Working name
+
+“Siren” is a working name only. Trademark and domain checks are a Week 0 task.
+
+## Status
+
+- Framework: Laravel Rust `0.x` (beta, released 2026-12-01)
+- Decision: **Adopt for a time-boxed pilot, pending Phase 0 gates**
+- Next action: run the Phase 0 spike in [`docs/phase-0-spike.md`](docs/phase-0-spike.md)

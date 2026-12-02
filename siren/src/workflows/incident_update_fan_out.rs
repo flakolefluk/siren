@@ -1,0 +1,92 @@
+use laravel::model::create;
+use laravel::queue::Queueable;
+use laravel::time::Timestamp;
+use laravel::workflow::{Run, workflow};
+
+use crate::jobs::DeliverNotification;
+use crate::models::{Delivery, DeliveryStatus, Incident, IncidentUpdate, Subscription};
+
+#[derive(Queueable)]
+pub struct IncidentUpdateFanOut {
+    pub update_id: i64,
+}
+
+#[workflow(name = "incidents.update-fanout")]
+impl IncidentUpdateFanOut {
+    async fn handle(self, run: &Run) -> laravel::Result<()> {
+        let prepared = run.step("prepare deliveries", self.prepare_deliveries()).await?;
+
+        if prepared > 0 {
+            tracing::info!(
+                update_id = self.update_id,
+                deliveries = prepared,
+                "prepared incident update deliveries"
+            );
+        }
+
+        run.step("enqueue notifications", self.enqueue_deliveries()).await?;
+
+        Ok(())
+    }
+
+    async fn prepare_deliveries(&self) -> laravel::Result<usize> {
+        let update = IncidentUpdate::find_or_fail(self.update_id).await?;
+        let incident = Incident::find_or_fail(update.incident_id).await?;
+
+        let subscriptions = Subscription::query()
+            .filter(Subscription::team_id.eq(incident.team_id))
+            .filter(Subscription::verified_at.is_not_null())
+            .get()
+            .await?;
+
+        let mut created = 0;
+
+        for subscription in subscriptions {
+            let key = format!("incident-update:{}:subscription:{}", self.update_id, subscription.id);
+
+            let exists = Delivery::query()
+                .filter(Delivery::idempotency_key.eq(&key))
+                .exists()
+                .await?;
+
+            if exists {
+                continue;
+            }
+
+            create!(Delivery {
+                subscription_id: subscription.id,
+                incident_update_id: self.update_id,
+                channel: subscription.channel,
+                status: DeliveryStatus::Pending,
+                idempotency_key: key,
+                error: None::<String>,
+                sent_at: None::<Timestamp>,
+            })
+            .await?;
+
+            created += 1;
+        }
+
+        Ok(created)
+    }
+
+    async fn enqueue_deliveries(&self) -> laravel::Result<usize> {
+        let deliveries = Delivery::query()
+            .filter(Delivery::incident_update_id.eq(self.update_id))
+            .filter(Delivery::status.eq(DeliveryStatus::Pending))
+            .get()
+            .await?;
+
+        if deliveries.is_empty() {
+            return Ok(0);
+        }
+
+        let jobs = deliveries.into_iter().map(|delivery| DeliverNotification {
+            delivery_id: delivery.id,
+        });
+
+        let ids = laravel::queue::bulk(jobs).on_queue("notifications").await?;
+
+        Ok(ids.len())
+    }
+}
