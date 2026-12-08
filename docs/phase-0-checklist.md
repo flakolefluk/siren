@@ -1,7 +1,7 @@
 # Phase 0 — Executable Checklist
 
-> **Spike location:** [`siren/`](../siren)
-> **Framework:** `laravel-rust 0.1.4`
+> **Spike location:** [repository root](../)
+> **Framework:** `laravel-rust 0.2.0`
 > **Toolchain:** Rust 1.100.1, Laravel CLI 0.3.0, Node 26.12.1
 > **Status:** Vertical slice working; load/realtime/search/cloud/upgrade experiments remain
 

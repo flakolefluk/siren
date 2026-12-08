@@ -1,69 +1,161 @@
-# Siren
+# Siren — Phase 0 Spike
 
-**Status pages and incident communications for teams that can’t afford to be down.**
+A minimal Laravel Rust vertical slice for **Siren**, the status page and incident communications product described in [`docs/project-plan.md`](docs/project-plan.md).
 
-This repository currently contains the **plan** for Siren, a Laravel Rust (beta) pilot. No application code has been scaffolded yet.
+This is a **spike**, not the production app. It exists to validate framework behavior, throughput, workflows, and developer velocity.
 
-## Why this project exists
+Planning and Phase 0 material lives in [`docs/`](docs); framework documentation snapshots used during the assessment live in [`research/`](research).
 
-Siren is deliberately chosen to stress the parts of Laravel Rust that matter:
+## What works
 
-- Public status pages that are idle most of the time and then spike 100x during an incident.
-- Multi-day incident lifecycles, subscriber fan-out, and postmortem approvals that need durable workflows.
-- Compile-time-checked models and policies for tenant isolation and irreversible incident state changes.
-- Real-time updates, hybrid search over past incidents, and feature-flagged rollouts.
-- A small team that wants Laravel’s batteries (auth, queues, Inertia, testing, agent skills) without PHP’s runtime economics.
-
-If Laravel Rust can carry Siren, it can carry most of our future product surface. If it can’t, we want to know in one week, not one year.
-
-## Read the plan
-
-| Document | What it covers |
-| --- | --- |
-| [`docs/project-plan.md`](docs/project-plan.md) | Product thesis, scope, architecture, data model, flows, milestones, metrics, risks |
-| [`docs/framework-assessment.md`](docs/framework-assessment.md) | What the Laravel Rust docs actually say, capability ledger, beta constraints, open questions |
-| [`docs/adr/0001-adopt-laravel-rust.md`](docs/adr/0001-adopt-laravel-rust.md) | The framework decision record and alternatives |
-| [`docs/phase-0-spike.md`](docs/phase-0-spike.md) | The one-week validation spike with pass/fail gates |
-| [`docs/phase-0-checklist.md`](docs/phase-0-checklist.md) | Live execution checklist and the evidence collected so far |
-| [`docs/phase-0-report.md`](docs/phase-0-report.md) | Phase 0 Fit Report and the Conditional Go verdict |
-
-## Two ways to run this plan
-
-- **Internal first (recommended):** build Siren for our own services, dogfood it for 4 weeks, then invite three design partners. Lower risk, same framework evidence.
-- **Product first:** go straight to a design-partner beta with the scope in the project plan. Faster learning, more support burden.
-
-Both paths use the same Phase 0 gates. The only difference is who sees the first incident.
-
-## The one-paragraph version
-
-Build **Siren**: a multi-tenant status page and incident communications product. Public pages are server-rendered and cached for burst traffic; the internal responder console is Inertia + React. Incidents are state machines backed by typed models; every update fans out to email/SMS/Slack through queued jobs; a durable workflow nags responders for updates, waits for postmortem approval, and survives deploys. Past incidents are searchable by keyword and meaning. A one-week Phase 0 spike validates build times, throughput, workflow semantics under crash, fan-out, realtime, search, deployment, and upgrade cost before we commit.
-
-## Spike status
-
-The Phase 0 vertical slice is live in [`siren/`](siren):
-
-- Public status page at `/siren`
-- Typed incident state machine
-- Durable subscriber fan-out workflow
+- Public status page: `GET /siren` (snapshot cached for 10 seconds, invalidated on incident changes)
+- Health check: `GET /up`
+- Framework version: `GET /api/version`
+- Typed models: teams, services, incidents, incident updates, subscribers, subscriptions, deliveries
+- Incident state machine with explicit transitions
+- Console commands to declare and update incidents
+- Durable fan-out workflow with idempotent delivery rows
 - Durable incident lifecycle workflow with sleeps, postmortem approval, and timeout escalation
-- Queued email delivery with idempotent delivery rows
-- 10k fan-out: **91.09s** on the database queue; **58.33s / 9.22s / 7.90s** on Redis at concurrency 1 / 4 / 8, 0 failed deliveries
-- Reverb: public + private channels verified; **1,000 concurrent subscribers in 1.39s**, 0 failures
-- Search: pgvector keyword/semantic/hybrid over 10k incidents (94.6 ms / 23.5 ms / 156.4 ms)
-- Auth: session login, login rate limiting, memberships, incident policies, bearer API tokens
+- Queued email delivery with retries and backoff
+- Public Reverb broadcast + private team channel
+- pgvector keyword/semantic/hybrid search over incidents
+- Public page sends `ETag` + `Cache-Control` with 304 revalidation
+- Session login, memberships, incident policies, login rate limiting
+- Bearer-token API guard
+- 10k load-test subscriber seeder and bulk delivery creation
 - 31 passing tests
-- Local release smoke test after snapshot caching: **3,006 req/s**, p95 **23 ms**, p99 **27 ms**, 0 failures, ~56 MB RSS; ETag/304 revalidation enabled
-- Release build: **2m 09s**, **62 MB** binary
 
-What is still open: Cloud deploy/benchmark, SQS/Cloud fan-out, real embedding relevance, Inertia live props/SSE, email verification, and a `0.1.x` upgrade. See [`docs/phase-0-report.md`](docs/phase-0-report.md).
+## Setup
 
-## Working name
+```bash
+# Postgres 17 + pgvector on 5434
+docker run -d --name siren-pgvector \
+  -e POSTGRES_HOST_AUTH_METHOD=trust \
+  -e POSTGRES_DB=siren \
+  -p 5434:5432 \
+  -v siren-pgvector-data:/var/lib/postgresql/data \
+  pgvector/pgvector:pg17
 
-“Siren” is a working name only. Trademark and domain checks are a Week 0 task.
+export PATH="$HOME/.cargo/bin:$HOME/.laravel/bin:$PATH"
 
-## Status
+laravel migrate
+laravel db:seed
+npm install
+npm run build
+laravel dev
+```
 
-- Framework: Laravel Rust `0.x` (beta, released 2026-12-01)
-- Decision: **Conditional Go** for the Siren pilot
-- Phase 0 report: [`docs/phase-0-report.md`](docs/phase-0-report.md)
-- Next action: close the Cloud/SQS/Resend/real-embedder/upgrade gates before the design-partner beta
+Open <http://127.0.0.1:8000/siren>.
+
+## Drive an incident
+
+```bash
+laravel incidents:declare siren "Elevated database latency" --impact major
+laravel incidents:update 1 identified "We traced it to a saturated connection pool."
+laravel queue:work --queue=notifications,default --stop-when-empty
+```
+
+Seed a 10k fan-out:
+
+```bash
+laravel spike:seed-subscribers siren --count=10000
+laravel incidents:declare siren "Load test incident" --impact major
+laravel incidents:update 3 identified "Fan-out to ten thousand subscribers."
+laravel queue:work --queue=default --stop-when-empty
+laravel queue:work --queue=notifications --stop-when-empty
+# add --concurrency=4 or --concurrency=8 for the Redis benchmark
+```
+
+`laravel dev` starts a worker that listens to both `notifications` and `default` queues. If you run a worker manually, pass `--queue=notifications,default`.
+
+## Auth
+
+- `GET /login` — login form (`test@example.com` / `password`)
+- `POST /login`, `POST /logout`
+- `GET /app/incidents/{incident}` — authenticated JSON, team-scoped
+- `POST /app/incidents/{incident}/updates` — authenticated JSON update
+
+Policies return `404` across tenant boundaries and `403` for viewers.
+
+Issue a bearer token for the API:
+
+```bash
+laravel auth:issue-token test@example.com
+curl -H "Authorization: Bearer <token>" http://127.0.0.1:8000/api/incidents/1
+```
+
+## Search
+
+```bash
+laravel spike:seed-incidents siren --count=10000
+laravel search:import Incident
+laravel spike:search "database latency"
+laravel spike:search "database latency" --semantic
+laravel spike:search "database latency" --hybrid
+```
+
+The local embedder is deterministic bag-of-words, not a real model; it validates the pipeline, not relevance quality.
+
+## Realtime probe
+
+```bash
+./target/debug/siren reverb:start
+# in another terminal:
+REVERB_CHANNEL=status-page.1 node scripts/reverb-probe.mjs
+# publish an update from the console or API; the client prints IncidentUpdated
+```
+
+Reverb is local-only; production uses Laravel Cloud's managed Reverb. See [`docs/phase-0-checklist.md`](docs/phase-0-checklist.md).
+
+1k connection load probe:
+
+```bash
+CONNECTIONS=1000 node scripts/reverb-load.mjs
+# subscribed=1000 connected=1000 failed=0
+```
+
+## Crash probe
+
+Deterministic idempotency test for a workflow step that performs an external effect:
+
+```bash
+SIREN_SPIKE_CRASH_WINDOW_MS=5000 ./target/debug/siren spike:probe kill-test
+SIREN_SPIKE_CRASH_WINDOW_MS=5000 ./target/debug/siren queue:work --queue=default
+# observe the row in spike_probe_effects, then kill -9 the worker
+# wait 60s for the lease, restart the worker, and confirm one effect row
+```
+
+The step key is stable across retries (`{run_id}:{step_name}`), so `insert_or_ignore` writes exactly one effect. See `docs/phase-0-checklist.md` for the full run.
+
+## Verify
+
+```bash
+cargo fmt --check
+cargo clippy --all-targets
+cargo test
+npm run types:check
+npm run check
+```
+
+## Layout
+
+- `src/models/` — typed models, enums, factories
+- `src/actions/incidents.rs` — declare/update domain actions
+- `src/workflows/incident_update_fan_out.rs` — durable fan-out
+- `src/workflows/incident_lifecycle.rs` — sleeps, postmortem approval, escalation
+- `src/jobs/deliver_notification.rs` — email delivery worker
+- `src/http/handlers/status_pages.rs` — public status page
+- `resources/views/status_page.html` — Jinja status page
+- `src/console/incidents.rs` — CLI commands
+- `database/migrations/` — schema + workflow tables
+- `tests/` — feature tests
+
+## Caveats
+
+- The public page queries on every request; snapshot caching comes next.
+- Deliveries are created one-by-one; bulk insert is required for 10k fan-out.
+- Email uses the `log` mailer; configure Resend for real delivery.
+- No auth/policies yet; tenant scoping is enforced in queries.
+- `laravel-rust 0.2.0` is beta.
+
+See [`docs/phase-0-checklist.md`](docs/phase-0-checklist.md) for what remains.

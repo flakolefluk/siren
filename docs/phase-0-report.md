@@ -9,7 +9,7 @@
 - **Toolchain:** Rust 1.100.1, Laravel CLI 0.3.0, Node 26.12.1
 - **Datastores:** Postgres 17 + pgvector, Redis 7
 - **Environment:** local macOS arm64 (not Laravel Cloud)
-- **App:** `siren/`
+- **App:** repository root
 - **Tests:** 31 passing
 
 ---
@@ -77,11 +77,11 @@ If any of the first three fails badly, fall back to Laravel PHP for the console 
 - Framework assessment: [`framework-assessment.md`](framework-assessment.md)
 - ADR: [`adr/0001-adopt-laravel-rust.md`](adr/0001-adopt-laravel-rust.md)
 - Executable checklist: [`phase-0-checklist.md`](phase-0-checklist.md)
-- Spike app: [`../siren/`](../siren)
-- Reverb probe: `siren/scripts/reverb-probe.mjs`
-- Reverb 1k load: `siren/scripts/reverb-load.mjs`
-- Workflow crash probe: `siren/src/workflows/spike_probe.rs`
-- Search seed/probe: `siren/src/console/spike.rs`
+- Spike app: [`../`](../)
+- Reverb probe: `scripts/reverb-probe.mjs`
+- Reverb 1k load: `scripts/reverb-load.mjs`
+- Workflow crash probe: `src/workflows/spike_probe.rs`
+- Search seed/probe: `src/console/spike.rs`
 
 ---
 

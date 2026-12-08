@@ -1280,7 +1280,7 @@ These are answered in Phase 0, not by opinion.
 ## Appendix B — Target repository layout
 
 ```text
-siren/
+siren/                               # repository root
 ├── Cargo.toml
 ├── build.rs
 ├── .cargo/config.toml

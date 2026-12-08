@@ -18,10 +18,11 @@ jobs:
         runs-on: ubuntu-latest
         services:
             postgres:
-                image: postgres:18-alpine
+                # The search migrations install the pgvector extension.
+                image: pgvector/pgvector:pg17
                 env:
                     POSTGRES_PASSWORD: password
-                    POSTGRES_DB: laravel
+                    POSTGRES_DB: siren
                 ports:
                     - 5432:5432
                 options: >-
@@ -34,7 +35,7 @@ jobs:
             CARGO_INCREMENTAL: 0
             # Override .cargo/config.toml's shared local build-dir for rust-cache...
             CARGO_BUILD_BUILD_DIR: '{workspace-root}/target'
-            DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/laravel
+            DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/siren
         steps:
             - uses: actions/checkout@v7
 
