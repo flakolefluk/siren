@@ -1,3 +1,4 @@
+use laravel::cache;
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
@@ -58,6 +59,8 @@ pub async fn store(user: Authenticated<User>, Valid(input): Valid<ServiceForm>) 
     })
     .await?;
 
+    cache::forget(&format!("status-page:{}", team.id)).await?;
+
     audit::record(
         team.id,
         Some(user.id),
@@ -94,6 +97,8 @@ pub async fn update(
     })
     .await?;
 
+    cache::forget(&format!("status-page:{}", service.team_id)).await?;
+
     audit::record(
         service.team_id,
         Some(user.id),
@@ -115,6 +120,8 @@ pub async fn destroy(user: Authenticated<User>, service: Service) -> laravel::Re
     let name = service.name.clone();
 
     Service::query().filter(Service::id.eq(service_id)).delete().await?;
+
+    cache::forget(&format!("status-page:{team_id}")).await?;
 
     audit::record(
         team_id,

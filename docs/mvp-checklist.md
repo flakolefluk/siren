@@ -13,6 +13,7 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 - [x] Email verification and password reset flows
 - [ ] GitHub / Google social login
 - [x] API tokens
+- [x] JSON API for incidents and services (list, declare, update)
 - [~] Tenant context propagated into jobs and workflows
 
 ## Services and status pages

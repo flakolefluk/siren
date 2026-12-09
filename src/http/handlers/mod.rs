@@ -1,3 +1,5 @@
+pub mod api_incidents;
+pub mod api_services;
 pub mod audit_exports;
 pub mod auth;
 pub mod console;
