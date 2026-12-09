@@ -16,6 +16,7 @@ pub mod passwords;
 pub mod postmortem_attachments;
 pub mod postmortems;
 pub mod registration;
+pub mod social;
 pub mod status_pages;
 pub mod subscriptions;
 pub mod welcome;

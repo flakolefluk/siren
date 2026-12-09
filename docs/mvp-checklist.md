@@ -12,7 +12,7 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 - [x] Session auth (email/password) with login rate limiting
 - [x] Self-serve registration creates a team and owner membership
 - [x] Email verification and password reset flows
-- [ ] GitHub / Google social login
+- [x] GitHub / Google social login
 - [x] API tokens
 - [x] JSON API for incidents and services (list, declare, update)
 - [x] Tenant context propagated into logs, jobs, and workflows
@@ -89,6 +89,7 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 
 - [x] Health check at `/up`
 - [x] Structured JSON logs with request/job/workflow correlation
-- [~] OpenTelemetry traces and Sentry errors (provider-gated; documented in docs/operations.md)
+- [x] OpenTelemetry traces (feature enabled; configure OTEL_*)
+- [~] Sentry error forwarding (optional crate; documented in docs/operations.md)
 - [x] Failed-job CLI (`queue:failed/retry/forget/flush`)
 - [x] Backup/restore runbook

@@ -17,6 +17,8 @@ pub struct User {
     pub remember_token: Option<RememberToken>,
     #[serde(skip)]
     pub api_token: Option<String>,
+    pub provider: Option<String>,
+    pub provider_id: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -32,6 +34,8 @@ impl UserFactory {
             email_verified_at: laravel::now(),
             password: "password",
             api_token: None::<String>,
+            provider: None::<String>,
+            provider_id: None::<String>,
         })
     }
 
