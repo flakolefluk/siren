@@ -74,7 +74,7 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 ## Audit
 
 - [x] Append-only incident audit events
-- [~] Audit coverage: incidents, services, postmortems (memberships pending)
+- [x] Audit coverage: incidents, services, postmortems, memberships, team settings
 - [x] CSV export and configurable retention pruning
 
 ## Feature flags
