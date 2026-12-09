@@ -62,7 +62,7 @@ This checklist turns [`phase-0-spike.md`](phase-0-spike.md) into concrete, runna
 - [x] Membership authorization plus bearer-token API guard
 - [x] Authenticated incident JSON routes with cross-tenant 404 and viewer 403 tests
 - [x] 10k load-test subscriber seeder (`spike:seed-subscribers`)
-- [x] Tests: 81 passing (`cargo test`)
+- [x] Tests: 84 passing (`cargo test`)
 
 ### Evidence
 

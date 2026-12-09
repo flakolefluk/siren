@@ -12,3 +12,16 @@ pub struct Audit {
     #[env("AUDIT_RETENTION_DAYS", default = 365)]
     pub retention_days: i64,
 }
+
+#[derive(Debug, Clone, Section)]
+pub struct Sms {
+    /// `log` (default) or `telnyx`.
+    #[env("SMS_SENDER", default = "log")]
+    pub driver: String,
+    #[env("SMS_FROM")]
+    pub from: Option<String>,
+    #[env("TELNYX_KEY")]
+    pub telnyx_key: Option<String>,
+    #[env("TELNYX_MESSAGING_PROFILE_ID")]
+    pub telnyx_profile: Option<String>,
+}

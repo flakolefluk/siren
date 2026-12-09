@@ -104,6 +104,13 @@
             <button type="submit">Subscribe</button>
         </form>
         {% if error("email") %}<p class="error">{{ error("email") }}</p>{% endif %}
+        {% if sms_enabled %}
+        <form class="subscribe" method="POST" action="/{{ snapshot.slug }}/subscribe/sms">
+            {{ csrf_field() }}
+            <input type="tel" name="phone" placeholder="+1 555 0100" autocomplete="tel" required>
+            <button type="submit">Subscribe by SMS</button>
+        </form>
+        {% endif %}
     </main>
 
     <footer>

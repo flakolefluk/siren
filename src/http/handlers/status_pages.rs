@@ -1,9 +1,11 @@
 use laravel::cache;
+use laravel::feature;
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel::view::{Html, View};
 use serde::{Deserialize, Serialize};
 
+use crate::features;
 use crate::models::{
     Impact, Incident, IncidentService, IncidentStatus, IncidentUpdate, Postmortem, PostmortemStatus, Service,
     ServiceStatus, Team,
@@ -78,7 +80,9 @@ pub async fn show(team: Team, request: Request) -> laravel::Result<Response> {
         return Ok(StatusCode::NOT_MODIFIED.into_response());
     }
 
-    Ok(view("status_page", data! { snapshot })
+    let sms_enabled = feature::active(features::sms_notifications).await?;
+
+    Ok(view("status_page", data! { snapshot, sms_enabled })
         .with_header("etag", etag)
         .with_headers([
             (

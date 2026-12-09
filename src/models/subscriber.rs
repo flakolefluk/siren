@@ -4,7 +4,8 @@ use laravel::time::Timestamp;
 #[model]
 pub struct Subscriber {
     pub id: i64,
-    pub email: String,
+    pub email: Option<String>,
+    pub phone: Option<String>,
     pub verified_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
@@ -16,7 +17,8 @@ pub struct SubscriberFactory;
 impl SubscriberFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Subscriber> {
         create!(Subscriber {
-            email: fake.unique().email(),
+            email: Some(fake.unique().email()),
+            phone: None::<String>,
             verified_at: Some(laravel::now()),
         })
     }

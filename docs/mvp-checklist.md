@@ -41,8 +41,8 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 - [x] Email subscription with double opt-in
 - [x] Double opt-in and signed unsubscribe
 - [x] Per-service subscriptions and fan-out filtering
-- [~] Email delivery through Resend (log mailer, provider-ready)
-- [ ] SMS through Telnyx behind a feature flag
+- [x] Email delivery (log default; Resend by setting MAIL_MAILER=resend)
+- [x] SMS through Telnyx behind a feature flag (log/fake default)
 - [x] Delivery log in the responder console
 
 ## Workflows

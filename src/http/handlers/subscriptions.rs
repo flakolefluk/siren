@@ -1,8 +1,10 @@
+use laravel::feature;
 use laravel::mail::{self, Message};
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::url;
 
+use crate::features;
 use crate::models::{Channel, Service, Subscriber, Subscription, Team};
 use crate::workflows::SubscriberVerification;
 
@@ -35,7 +37,8 @@ pub async fn store(team: Team, Valid(input): Valid<Subscribe>) -> laravel::Resul
         Some(subscriber) => subscriber,
         None => {
             create!(Subscriber {
-                email: input.email,
+                email: Some(input.email),
+                phone: None::<String>,
                 verified_at: None::<laravel::time::Timestamp>,
             })
             .await?
@@ -75,8 +78,11 @@ pub async fn store(team: Team, Valid(input): Valid<Subscribe>) -> laravel::Resul
     };
 
     let verify_url = url::temporary_signed_route(verify, 48.hours(), subscription.id)?;
+    let Some(email) = subscriber.email.as_deref() else {
+        return Ok(Redirect::to(format!("/{}", team.slug)).with("status", "Missing email."));
+    };
 
-    mail::to(subscriber.email.as_str())
+    mail::to(email)
         .send(
             Message::new()
                 .subject(format!("Confirm your {} subscription", team.name))
@@ -95,6 +101,73 @@ pub async fn store(team: Team, Valid(input): Valid<Subscribe>) -> laravel::Resul
     .await?;
 
     Ok(Redirect::to(format!("/{}", team.slug)).with("status", "Check your inbox to confirm your subscription."))
+}
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct SubscribeSms {
+    #[validate(required, max_length(32))]
+    pub phone: String,
+    #[serde(default)]
+    pub service_id: Option<String>,
+}
+
+pub async fn store_sms(team: Team, Valid(input): Valid<SubscribeSms>) -> laravel::Result<Redirect> {
+    if !feature::active(features::sms_notifications).await? {
+        return Ok(Redirect::to(format!("/{}", team.slug)).with("status", "SMS updates are not enabled."));
+    }
+
+    let service_id = input.service_id.as_deref().and_then(|value| value.parse::<i64>().ok());
+
+    if let Some(service_id) = service_id {
+        let service = Service::find_or_fail(service_id).await?;
+
+        if service.team_id != team.id {
+            return Ok(Redirect::to(format!("/{}", team.slug)).with("status", "Unknown service."));
+        }
+    }
+
+    let phone = input.phone.trim().to_owned();
+
+    let subscriber = match Subscriber::query()
+        .filter(Subscriber::phone.eq(phone.as_str()))
+        .first()
+        .await?
+    {
+        Some(subscriber) => subscriber,
+        None => {
+            create!(Subscriber {
+                email: None::<String>,
+                phone: Some(phone),
+                verified_at: Some(laravel::now()),
+            })
+            .await?
+        }
+    };
+
+    let existing = Subscription::query()
+        .filter(Subscription::subscriber_id.eq(subscriber.id))
+        .filter(Subscription::team_id.eq(team.id))
+        .filter(Subscription::channel.eq(Channel::Sms))
+        .filter(match service_id {
+            Some(service_id) => Subscription::service_id.eq(service_id),
+            None => Subscription::service_id.is_null(),
+        })
+        .first()
+        .await?;
+
+    if existing.is_none() {
+        create!(Subscription {
+            subscriber_id: subscriber.id,
+            team_id: team.id,
+            service_id,
+            channel: Channel::Sms,
+            verified_at: Some(laravel::now()),
+        })
+        .await?;
+    }
+
+    Ok(Redirect::to(format!("/{}", team.slug)).with("status", "Subscribed to SMS updates."))
 }
 
 pub async fn verify(mut subscription: Subscription) -> laravel::Result<Redirect> {

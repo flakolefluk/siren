@@ -1,10 +1,12 @@
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 
+use crate::config::services::Sms;
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
 use crate::models::User;
 use crate::routes;
 use crate::services::embeddings;
+use crate::services::sms::SmsSender;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
@@ -15,6 +17,12 @@ pub fn configure() -> ApplicationBuilder {
         .with_services(|app| {
             app.search()
                 .embed_with(|texts: Vec<String>| async move { Ok(embeddings::local_embeddings(texts)) });
+
+            app.singleton(async |app| {
+                let section = app.config().section::<Sms>();
+
+                Ok::<SmsSender, laravel::Error>(SmsSender::from_config(&section))
+            });
         })
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();

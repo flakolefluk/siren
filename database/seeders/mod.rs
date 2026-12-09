@@ -48,7 +48,8 @@ pub async fn database() -> laravel::Result<()> {
     {
         for email in ["oncall@example.com", "support@example.com", "customer@example.com"] {
             let subscriber = create!(Subscriber {
-                email: email.to_owned(),
+                email: Some(email.to_owned()),
+                phone: None::<String>,
                 verified_at: Some(laravel::now()),
             })
             .await?;

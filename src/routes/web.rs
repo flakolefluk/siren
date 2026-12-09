@@ -65,6 +65,7 @@ pub fn routes(route: &mut Router) {
     route.post("/app/api/incidents/{incident}/updates", incident_updates::store);
 
     route.post("/{team}/subscribe", subscriptions::store);
+    route.post("/{team}/subscribe/sms", subscriptions::store_sms);
     route
         .get("/subscribe/verify/{subscription}", subscriptions::verify)
         .middleware(ValidateSignature);
