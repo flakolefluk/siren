@@ -60,7 +60,7 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 
 ## Search and memory
 
-- [x] Keyword search
+- [x] Keyword search with a console search page
 - [x] Hybrid/semantic search behind a flag
 - [x] Similar incidents panel
 
@@ -74,7 +74,7 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 
 - [x] Append-only incident audit events
 - [~] Audit coverage: incidents, services, postmortems (memberships pending)
-- [x] CSV export (retention policy pending)
+- [x] CSV export and configurable retention pruning
 
 ## Feature flags
 

@@ -1,4 +1,5 @@
 mod api_token;
+mod audit;
 mod incidents;
 mod inspire;
 mod spike;
