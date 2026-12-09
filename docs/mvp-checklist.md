@@ -10,6 +10,7 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 - [x] Roles: owner, admin, responder, viewer
 - [x] Team settings: branding and member role management
 - [x] Session auth (email/password) with login rate limiting
+- [x] Self-serve registration creates a team and owner membership
 - [x] Email verification and password reset flows
 - [ ] GitHub / Google social login
 - [x] API tokens

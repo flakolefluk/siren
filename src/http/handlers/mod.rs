@@ -14,6 +14,7 @@ pub mod incident_updates;
 pub mod incidents;
 pub mod passwords;
 pub mod postmortems;
+pub mod registration;
 pub mod status_pages;
 pub mod subscriptions;
 pub mod welcome;

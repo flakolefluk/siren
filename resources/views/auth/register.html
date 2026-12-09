@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Create your Siren account</title>
+    <style>
+        :root { color-scheme: light dark; }
+        body { font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; max-width: 24rem; margin: 4rem auto; padding: 0 1.25rem; line-height: 1.5; }
+        h1 { font-size: 1.5rem; margin-bottom: .5rem; }
+        label { display: block; margin-top: 1rem; font-weight: 600; }
+        input { width: 100%; box-sizing: border-box; margin-top: .35rem; padding: .6rem .7rem; border: 1px solid #8886; border-radius: .5rem; background: transparent; color: inherit; }
+        button { margin-top: 1.25rem; width: 100%; padding: .7rem; border: 0; border-radius: .5rem; background: #059669; color: white; font-weight: 600; cursor: pointer; }
+        .error { color: #b91c1c; font-size: .9rem; margin: .35rem 0 0; }
+        .hint { color: #666; font-size: .85rem; margin-top: 1.25rem; }
+        a { color: #059669; }
+    </style>
+</head>
+<body>
+    <h1>Create your account</h1>
+    <p class="hint">Start a status page for your team in a minute.</p>
+
+    {% if session("status") %}<p>{{ session("status") }}</p>{% endif %}
+
+    <form method="POST" action="/register">
+        {{ csrf_field() }}
+
+        <label for="name">Name</label>
+        <input id="name" type="text" name="name" value="{{ old('name') }}" autocomplete="name" required>
+        {% if error("name") %}<p class="error">{{ error("name") }}</p>{% endif %}
+
+        <label for="email">Email</label>
+        <input id="email" type="email" name="email" value="{{ old('email') }}" autocomplete="email" required>
+        {% if error("email") %}<p class="error">{{ error("email") }}</p>{% endif %}
+
+        <label for="password">Password</label>
+        <input id="password" type="password" name="password" autocomplete="new-password" required>
+        {% if error("password") %}<p class="error">{{ error("password") }}</p>{% endif %}
+
+        <label for="password_confirmation">Confirm password</label>
+        <input id="password_confirmation" type="password" name="password_confirmation" autocomplete="new-password" required>
+
+        <label for="team_name">Team name (optional)</label>
+        <input id="team_name" type="text" name="team_name" value="{{ old('team_name') }}" placeholder="Acme Inc">
+
+        <button type="submit">Create account</button>
+    </form>
+
+    <p class="hint">Already have an account? <a href="/login">Sign in</a></p>
+</body>
+</html>

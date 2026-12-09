@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use crate::http::handlers::{
     audit_exports, auth, console_incident_updates, console_incidents, console_search, console_services,
     console_settings, email_verification, incident_services, incident_updates, incidents, passwords, postmortems,
-    status_pages, subscriptions, welcome,
+    registration, status_pages, subscriptions, welcome,
 };
 
 pub fn routes(route: &mut Router) {
@@ -16,6 +16,8 @@ pub fn routes(route: &mut Router) {
     route.post("/logout", auth::logout);
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
+        route.get("/register", registration::show);
+        route.post("/register", registration::store);
         route.get("/forgot-password", passwords::show_forgot_password);
         route.post("/forgot-password", passwords::send_reset_link);
         route.get("/reset-password/{token}", passwords::show_reset_password);
