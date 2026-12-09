@@ -1,9 +1,12 @@
 use laravel::cache;
 use laravel::feature;
+use laravel::http::sse::EventStream;
 use laravel::prelude::*;
-use laravel::time::Timestamp;
+use laravel::task;
+use laravel::time::{Timestamp, ToSpan};
 use laravel::view::{Html, View};
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use crate::features;
 use crate::models::{
@@ -160,6 +163,38 @@ pub async fn feed(team: Team) -> laravel::Result<View> {
     let snapshot = snapshot(&team).await?;
 
     Ok(view("status_feed", data! { snapshot }).with_header("content-type", "application/atom+xml; charset=utf-8"))
+}
+
+#[laravel::query]
+pub struct EventsQuery {
+    #[serde(default)]
+    pub once: Option<String>,
+}
+
+pub async fn events(team: Team, Query(query): Query<EventsQuery>) -> EventStream {
+    let team_id = team.id;
+    let once = query.once.is_some();
+
+    EventStream::channel(async move |sender| {
+        let mut version = build_snapshot(team_id).await?.version;
+
+        if once {
+            sender.send(Json(json!({ "version": version }))).await?;
+
+            return Ok(());
+        }
+
+        loop {
+            task::sleep(5.seconds()).await;
+
+            let next = build_snapshot(team_id).await?.version;
+
+            if next != version {
+                version = next;
+                sender.send(Json(json!({ "version": version }))).await?;
+            }
+        }
+    })
 }
 
 async fn snapshot(team: &Team) -> laravel::Result<StatusPageSnapshot> {

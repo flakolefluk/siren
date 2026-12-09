@@ -85,6 +85,7 @@ pub fn routes(route: &mut Router) {
         .middleware(ValidateSignature);
 
     route.get("/{team}/feed", status_pages::feed);
+    route.get("/{team}/events", status_pages::events);
     route.get("/{team}/incidents/{incident}", status_pages::incident);
     route.get("/{team}", status_pages::show);
 

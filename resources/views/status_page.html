@@ -119,5 +119,12 @@
         {% endif %}
         <p class="meta"><a href="/{{ snapshot.slug }}/feed">Atom feed</a></p>
     </footer>
+
+    <script>
+        if (window.EventSource) {
+            const events = new EventSource("/{{ snapshot.slug }}/events");
+            events.addEventListener("update", () => window.location.reload());
+        }
+    </script>
 </body>
 </html>

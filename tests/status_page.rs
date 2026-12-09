@@ -50,6 +50,19 @@ async fn the_public_page_lists_services_and_active_incidents(app: Application) -
 }
 
 #[laravel::test]
+async fn the_public_page_has_an_sse_fallback(app: Application) -> laravel::Result<()> {
+    let team = Team::factory().create().await?;
+
+    app.get(format!("/{}/events?once=1", team.slug))
+        .await
+        .assert_ok()
+        .assert_see("update")
+        .assert_see("version");
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_unknown_team_returns_not_found(app: Application) {
     app.get("/does-not-exist").await.assert_not_found();
 }
