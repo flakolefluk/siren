@@ -5,7 +5,7 @@ use laravel::prelude::*;
 
 use crate::actions;
 use crate::models::{
-    AuditEvent, Impact, Incident, IncidentPolicy, IncidentStatus, IncidentUpdate, Membership, Team, User,
+    AuditEvent, Delivery, Impact, Incident, IncidentPolicy, IncidentStatus, IncidentUpdate, Membership, Team, User,
 };
 
 #[derive(Debug, thiserror::Error, Status)]
@@ -94,6 +94,16 @@ pub async fn show(user: Authenticated<User>, incident: Incident) -> laravel::Res
         })
         .collect();
 
+    let deliveries: Vec<Delivery> = if update_ids.is_empty() {
+        Vec::new()
+    } else {
+        Delivery::query()
+            .filter(Delivery::incident_update_id.is_in(&update_ids))
+            .order_by(Delivery::id.desc())
+            .get()
+            .await?
+    };
+
     let statuses: Vec<&'static str> = [
         IncidentStatus::Investigating,
         IncidentStatus::Identified,
@@ -112,6 +122,7 @@ pub async fn show(user: Authenticated<User>, incident: Incident) -> laravel::Res
             incident,
             updates,
             audit_events,
+            deliveries,
             statuses,
             can_update => membership.role.can_update_incidents(),
         },

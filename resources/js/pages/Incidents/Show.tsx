@@ -35,16 +35,27 @@ interface AuditEvent {
     created_at: string;
 }
 
+interface Delivery {
+    id: number;
+    subscription_id: number;
+    incident_update_id: number;
+    channel: string;
+    status: string;
+    error: string | null;
+    sent_at: string | null;
+}
+
 interface Props {
     team: Team;
     incident: Incident;
     updates: Update[];
     audit_events: AuditEvent[];
+    deliveries: Delivery[];
     statuses: string[];
     can_update: boolean;
 }
 
-export default function Show({ team, incident, updates, audit_events, statuses, can_update }: Props) {
+export default function Show({ team, incident, updates, audit_events, deliveries, statuses, can_update }: Props) {
     return (
         <div className="min-h-screen bg-zinc-950 px-4 py-10 text-zinc-100">
             <Head title={`${incident.title} · ${team.name}`} />
@@ -179,6 +190,32 @@ export default function Show({ team, incident, updates, audit_events, statuses, 
                         </Form>
                     </section>
                 )}
+
+                <section className="mt-8">
+                    <h2 className="text-lg font-semibold">Delivery log</h2>
+                    {deliveries.length === 0 ? (
+                        <p className="mt-2 text-sm text-zinc-400">No deliveries for this incident yet.</p>
+                    ) : (
+                        <ul className="mt-4 space-y-2 text-sm">
+                            {deliveries.map((delivery) => (
+                                <li
+                                    key={delivery.id}
+                                    className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-2"
+                                >
+                                    <span className="text-zinc-300">
+                                        #{delivery.id} · {delivery.channel} · delivery for update #
+                                        {delivery.incident_update_id}
+                                    </span>
+                                    <span className={delivery.status === 'failed' ? 'text-red-400' : 'text-zinc-400'}>
+                                        {delivery.status}
+                                        {delivery.sent_at && ` · ${new Date(delivery.sent_at).toLocaleString()}`}
+                                        {delivery.error && ` · ${delivery.error}`}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </section>
 
                 <section className="mt-8">
                     <h2 className="text-lg font-semibold">Audit trail</h2>

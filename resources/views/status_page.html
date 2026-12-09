@@ -22,6 +22,11 @@
         .incident { border: 1px solid #8883; border-left: 4px solid var(--accent); border-radius: .75rem; padding: 1rem; margin-top: 1rem; }
         .meta { color: #666; font-size: .85rem; }
         .empty { color: #15803d; font-weight: 600; }
+        .notice { border: 1px solid var(--accent); border-radius: .5rem; padding: .75rem 1rem; }
+        .error { color: #b91c1c; font-size: .9rem; }
+        form.subscribe { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+        form.subscribe input { flex: 1 1 16rem; padding: .6rem .7rem; border: 1px solid #8886; border-radius: .5rem; background: transparent; color: inherit; }
+        form.subscribe button { padding: .6rem 1rem; border: 0; border-radius: .5rem; background: var(--accent); color: white; font-weight: 600; cursor: pointer; }
     </style>
 </head>
 <body>
@@ -36,6 +41,9 @@
     </header>
 
     <main>
+        {% if session("status") %}
+        <p class="notice">{{ session("status") }}</p>
+        {% endif %}
         <h2>Services</h2>
         <ul>
             {% for service in snapshot.services %}
@@ -67,6 +75,13 @@
             <p class="meta">{{ incident.status }} · {{ incident.impact }} impact · resolved {{ incident.resolved_at }}</p>
         </article>
         {% endfor %}
+        <h2>Subscribe to updates</h2>
+        <form class="subscribe" method="POST" action="/{{ snapshot.slug }}/subscribe">
+            {{ csrf_field() }}
+            <input type="email" name="email" value="{{ old('email') }}" placeholder="you@example.com" autocomplete="email" required>
+            <button type="submit">Subscribe</button>
+        </form>
+        {% if error("email") %}<p class="error">{{ error("email") }}</p>{% endif %}
     </main>
 
     <footer>

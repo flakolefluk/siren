@@ -1,7 +1,9 @@
+use laravel::http::middleware::ValidateSignature;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    auth, console_incident_updates, console_incidents, incident_updates, incidents, status_pages, welcome,
+    auth, console_incident_updates, console_incidents, incident_updates, incidents, status_pages, subscriptions,
+    welcome,
 };
 
 pub fn routes(route: &mut Router) {
@@ -20,6 +22,14 @@ pub fn routes(route: &mut Router) {
 
     route.get("/app/api/incidents/{incident}", incidents::show);
     route.post("/app/api/incidents/{incident}/updates", incident_updates::store);
+
+    route.post("/{team}/subscribe", subscriptions::store);
+    route
+        .get("/subscribe/verify/{subscription}", subscriptions::verify)
+        .middleware(ValidateSignature);
+    route
+        .get("/subscribe/unsubscribe/{subscription}", subscriptions::unsubscribe)
+        .middleware(ValidateSignature);
 
     route.get("/{team}/feed", status_pages::feed);
     route.get("/{team}/incidents/{incident}", status_pages::incident);

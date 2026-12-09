@@ -36,18 +36,18 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 
 ## Subscribers
 
-- [~] Email subscription (records, no double opt-in flow)
-- [ ] Double opt-in and signed unsubscribe
+- [x] Email subscription with double opt-in
+- [x] Double opt-in and signed unsubscribe
 - [ ] Per-service subscriptions
 - [~] Email delivery through Resend (log mailer, provider-ready)
 - [ ] SMS through Telnyx behind a feature flag
-- [~] Delivery log (data exists, no UI)
+- [x] Delivery log in the responder console
 
 ## Workflows
 
 - [x] Incident lifecycle workflow (nudges, postmortem reminder/approval)
 - [x] Subscriber fan-out workflow
-- [ ] Subscriber verification workflow
+- [x] Subscriber verification workflow with 48-hour expiry
 
 ## Realtime
 
