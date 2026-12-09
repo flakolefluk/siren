@@ -21,5 +21,5 @@ pub use postmortem::{Postmortem, PostmortemFactory, PostmortemStatus};
 pub use service::{Service, ServiceFactory, ServicePolicy, ServiceStatus};
 pub use subscriber::{Subscriber, SubscriberFactory};
 pub use subscription::{Channel, Subscription, SubscriptionFactory};
-pub use team::{Team, TeamFactory};
+pub use team::{Team, TeamFactory, TeamPolicy};
 pub use user::{User, UserFactory};

@@ -4,6 +4,7 @@ pub mod console;
 pub mod console_incident_updates;
 pub mod console_incidents;
 pub mod console_services;
+pub mod console_settings;
 pub mod email_verification;
 pub mod incident_services;
 pub mod incident_updates;

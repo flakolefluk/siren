@@ -37,6 +37,9 @@ export default function Index({ team, services, can_update }: Props) {
                         <Link href={`/${team.slug}`} className="text-zinc-400 hover:text-white">
                             Public page
                         </Link>
+                        <Link href="/app/settings" className="text-zinc-400 hover:text-white">
+                            Settings
+                        </Link>
                         {can_update && (
                             <Link
                                 href="/app/services/create"

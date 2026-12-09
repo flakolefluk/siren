@@ -41,6 +41,9 @@ export default function Index({ team, incidents, can_update }: Props) {
                         <Link href="/app/services" className="text-zinc-400 hover:text-white">
                             Services
                         </Link>
+                        <Link href="/app/settings" className="text-zinc-400 hover:text-white">
+                            Settings
+                        </Link>
                         <a href="/app/audit.csv" className="text-zinc-400 hover:text-white">
                             Audit CSV
                         </a>

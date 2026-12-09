@@ -3,8 +3,9 @@ use laravel::http::middleware::{Throttle, ValidateSignature};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    audit_exports, auth, console_incident_updates, console_incidents, console_services, email_verification,
-    incident_services, incident_updates, incidents, passwords, postmortems, status_pages, subscriptions, welcome,
+    audit_exports, auth, console_incident_updates, console_incidents, console_services, console_settings,
+    email_verification, incident_services, incident_updates, incidents, passwords, postmortems, status_pages,
+    subscriptions, welcome,
 };
 
 pub fn routes(route: &mut Router) {
@@ -41,6 +42,12 @@ pub fn routes(route: &mut Router) {
     route.get("/app/services/{service}/edit", console_services::edit);
     route.patch("/app/services/{service}", console_services::update);
     route.delete("/app/services/{service}", console_services::destroy);
+
+    route.get("/app/settings", console_settings::show);
+    route.post("/app/settings/team", console_settings::update_team);
+    route.post("/app/settings/members", console_settings::store_member);
+    route.patch("/app/settings/members/{membership}", console_settings::update_member);
+    route.delete("/app/settings/members/{membership}", console_settings::destroy_member);
     route.get("/app/incidents/create", console_incidents::create);
     route.post("/app/incidents", console_incidents::store);
     route.get("/app/incidents/{incident}", console_incidents::show);
