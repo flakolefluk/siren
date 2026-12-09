@@ -5,7 +5,7 @@ use laravel::time::Timestamp;
 
 use crate::actions::audit;
 use crate::events::IncidentUpdated;
-use crate::models::{Impact, Incident, IncidentStatus, IncidentUpdate, Team};
+use crate::models::{Impact, Incident, IncidentService, IncidentStatus, IncidentUpdate, Service, ServiceStatus, Team};
 use crate::workflows::{IncidentLifecycle, IncidentUpdateFanOut};
 
 #[derive(Debug, thiserror::Error, Status)]
@@ -103,6 +103,10 @@ pub async fn publish_update_with(
 
     update!(incident { status, resolved_at }).await?;
 
+    if status.is_resolved() {
+        restore_service_statuses(&incident).await?;
+    }
+
     let cache_key = format!("status-page:{}", incident.team_id);
     cache::forget(&cache_key).await?;
 
@@ -144,4 +148,102 @@ pub async fn publish_update_with(
     }
 
     Ok(update)
+}
+
+pub async fn set_service_impact(
+    incident: &Incident,
+    service_id: i64,
+    status: ServiceStatus,
+    actor_id: Option<i64>,
+) -> laravel::Result<IncidentService> {
+    let incident_service = match IncidentService::query()
+        .filter(IncidentService::incident_id.eq(incident.id))
+        .filter(IncidentService::service_id.eq(service_id))
+        .first()
+        .await?
+    {
+        Some(mut incident_service) => {
+            update!(incident_service { status }).await?;
+            incident_service
+        }
+        None => {
+            create!(IncidentService {
+                incident_id: incident.id,
+                service_id,
+                status,
+            })
+            .await?
+        }
+    };
+
+    let mut service = Service::find_or_fail(service_id).await?;
+    update!(service { status }).await?;
+
+    let cache_key = format!("status-page:{}", incident.team_id);
+    cache::forget(&cache_key).await?;
+
+    audit::record(
+        incident.team_id,
+        actor_id,
+        "incident.service_affected",
+        "incident_service",
+        incident_service.id,
+        Some(serde_json::json!({
+            "incident_id": incident.id,
+            "service_id": service_id,
+            "status": status,
+        })),
+    )
+    .await?;
+
+    Ok(incident_service)
+}
+
+pub async fn remove_service_impact(incident: &Incident, service_id: i64, actor_id: Option<i64>) -> laravel::Result<()> {
+    IncidentService::query()
+        .filter(IncidentService::incident_id.eq(incident.id))
+        .filter(IncidentService::service_id.eq(service_id))
+        .delete()
+        .await?;
+
+    let mut service = Service::find_or_fail(service_id).await?;
+    update!(service {
+        status: ServiceStatus::Operational
+    })
+    .await?;
+
+    let cache_key = format!("status-page:{}", incident.team_id);
+    cache::forget(&cache_key).await?;
+
+    audit::record(
+        incident.team_id,
+        actor_id,
+        "incident.service_cleared",
+        "incident_service",
+        incident.id,
+        Some(serde_json::json!({
+            "incident_id": incident.id,
+            "service_id": service_id,
+        })),
+    )
+    .await?;
+
+    Ok(())
+}
+
+async fn restore_service_statuses(incident: &Incident) -> laravel::Result<()> {
+    let impacts = IncidentService::query()
+        .filter(IncidentService::incident_id.eq(incident.id))
+        .get()
+        .await?;
+
+    for impact in impacts {
+        let mut service = Service::find_or_fail(impact.service_id).await?;
+        update!(service {
+            status: ServiceStatus::Operational
+        })
+        .await?;
+    }
+
+    Ok(())
 }

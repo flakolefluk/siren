@@ -13,6 +13,12 @@
         .meta { color: #666; font-size: .85rem; }
         .update { border-left: 3px solid var(--accent); padding-left: 1rem; margin: 1.25rem 0; }
         .update h3 { margin: 0 0 .25rem; font-size: 1rem; }
+        ul.services { list-style: none; padding: 0; }
+        ul.services li { display: flex; justify-content: space-between; padding: .5rem 0; border-bottom: 1px solid #8882; }
+        .status { font-variant: small-caps; font-weight: 600; }
+        .status-operational { color: #15803d; }
+        .status-degraded, .status-maintenance { color: #a16207; }
+        .status-major_outage { color: #b91c1c; }
     </style>
 </head>
 <body>
@@ -32,6 +38,14 @@
             {{ incident.status }} · {{ incident.impact }} impact · started {{ incident.started_at }}
             {% if incident.resolved_at %} · resolved {{ incident.resolved_at }}{% endif %}
         </p>
+
+        {% if affected_services|length > 0 %}
+        <ul class="services">
+            {% for service in affected_services %}
+            <li><span>{{ service.name }}</span><span class="status status-{{ service.status }}">{{ service.status }}</span></li>
+            {% endfor %}
+        </ul>
+        {% endif %}
 
         {% if incident.summary %}
         <p>{{ incident.summary }}</p>

@@ -5,13 +5,21 @@ use laravel::prelude::*;
 
 use crate::actions;
 use crate::models::{
-    AuditEvent, Delivery, Impact, Incident, IncidentPolicy, IncidentStatus, IncidentUpdate, Membership, Team, User,
+    AuditEvent, Delivery, Impact, Incident, IncidentPolicy, IncidentService, IncidentStatus, IncidentUpdate,
+    Membership, Service, ServiceStatus, Team, User,
 };
 
 #[derive(Debug, thiserror::Error, Status)]
 #[error("You do not belong to a team yet.")]
 #[status(404)]
 pub struct NoTeam;
+
+#[derive(serde::Serialize)]
+pub struct AffectedService {
+    pub service_id: i64,
+    pub name: String,
+    pub status: ServiceStatus,
+}
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -104,6 +112,31 @@ pub async fn show(user: Authenticated<User>, incident: Incident) -> laravel::Res
             .await?
     };
 
+    let services = Service::query()
+        .filter(Service::team_id.eq(team.id))
+        .order_by(Service::position.asc())
+        .get()
+        .await?;
+
+    let impacts = IncidentService::query()
+        .filter(IncidentService::incident_id.eq(incident.id))
+        .get()
+        .await?;
+
+    let affected_services: Vec<AffectedService> = impacts
+        .iter()
+        .filter_map(|impact| {
+            services
+                .iter()
+                .find(|service| service.id == impact.service_id)
+                .map(|service| AffectedService {
+                    service_id: service.id,
+                    name: service.name.clone(),
+                    status: impact.status,
+                })
+        })
+        .collect();
+
     let statuses: Vec<&'static str> = [
         IncidentStatus::Investigating,
         IncidentStatus::Identified,
@@ -123,6 +156,8 @@ pub async fn show(user: Authenticated<User>, incident: Incident) -> laravel::Res
             updates,
             audit_events,
             deliveries,
+            services,
+            affected_services,
             statuses,
             can_update => membership.role.can_update_incidents(),
         },

@@ -4,7 +4,7 @@ use laravel::time::Timestamp;
 use laravel::view::View;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Impact, Incident, IncidentStatus, IncidentUpdate, Service, ServiceStatus, Team};
+use crate::models::{Impact, Incident, IncidentService, IncidentStatus, IncidentUpdate, Service, ServiceStatus, Team};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct StatusPageSnapshot {
@@ -35,6 +35,12 @@ pub struct StatusPageIncident {
     pub started_at: Timestamp,
     pub resolved_at: Option<Timestamp>,
     pub updated_at: Timestamp,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct StatusPageAffectedService {
+    pub name: String,
+    pub status: ServiceStatus,
 }
 
 impl StatusPageIncident {
@@ -83,6 +89,26 @@ pub async fn incident(team: Team, incident: Incident) -> laravel::Result<Respons
         .get()
         .await?;
 
+    let impacts = IncidentService::query()
+        .filter(IncidentService::incident_id.eq(incident.id))
+        .get()
+        .await?;
+
+    let services = Service::query().filter(Service::team_id.eq(team.id)).get().await?;
+
+    let affected_services: Vec<StatusPageAffectedService> = impacts
+        .iter()
+        .filter_map(|impact| {
+            services
+                .iter()
+                .find(|service| service.id == impact.service_id)
+                .map(|service| StatusPageAffectedService {
+                    name: service.name.clone(),
+                    status: impact.status,
+                })
+        })
+        .collect();
+
     Ok(view(
         "incident",
         data! {
@@ -93,6 +119,7 @@ pub async fn incident(team: Team, incident: Incident) -> laravel::Result<Respons
             support_url => team.support_url,
             incident,
             updates,
+            affected_services,
         },
     )
     .with_header("cache-control", "no-store")

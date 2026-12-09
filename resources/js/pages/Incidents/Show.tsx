@@ -45,17 +45,41 @@ interface Delivery {
     sent_at: string | null;
 }
 
+interface Service {
+    id: number;
+    name: string;
+    status: string;
+}
+
+interface AffectedService {
+    service_id: number;
+    name: string;
+    status: string;
+}
+
 interface Props {
     team: Team;
     incident: Incident;
     updates: Update[];
     audit_events: AuditEvent[];
     deliveries: Delivery[];
+    services: Service[];
+    affected_services: AffectedService[];
     statuses: string[];
     can_update: boolean;
 }
 
-export default function Show({ team, incident, updates, audit_events, deliveries, statuses, can_update }: Props) {
+export default function Show({
+    team,
+    incident,
+    updates,
+    audit_events,
+    deliveries,
+    services,
+    affected_services,
+    statuses,
+    can_update,
+}: Props) {
     return (
         <div className="min-h-screen bg-zinc-950 px-4 py-10 text-zinc-100">
             <Head title={`${incident.title} · ${team.name}`} />
@@ -80,6 +104,91 @@ export default function Show({ team, incident, updates, audit_events, deliveries
                 </header>
 
                 {incident.summary && <p className="mt-4 text-zinc-300">{incident.summary}</p>}
+
+                <section className="mt-8">
+                    <h2 className="text-lg font-semibold">Affected services</h2>
+                    {affected_services.length === 0 ? (
+                        <p className="mt-2 text-sm text-zinc-400">No services marked as affected.</p>
+                    ) : (
+                        <ul className="mt-4 space-y-2 text-sm">
+                            {affected_services.map((service) => (
+                                <li
+                                    key={service.service_id}
+                                    className="flex items-center justify-between gap-4 border-b border-zinc-800 pb-2"
+                                >
+                                    <span className="text-zinc-300">
+                                        {service.name} · {service.status}
+                                    </span>
+                                    {can_update && (
+                                        <Form
+                                            action={`/app/incidents/${incident.id}/services/${service.service_id}`}
+                                            method="delete"
+                                        >
+                                            <button type="submit" className="text-xs text-red-400 hover:text-red-300">
+                                                Remove
+                                            </button>
+                                        </Form>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+
+                    {can_update && services.length > affected_services.length && (
+                        <Form
+                            action={`/app/incidents/${incident.id}/services`}
+                            method="post"
+                            resetOnSuccess
+                            className="mt-4 flex flex-wrap items-end gap-3"
+                        >
+                            {({ errors, processing }) => (
+                                <>
+                                    <label className="block">
+                                        <span className="text-sm text-zinc-300">Service</span>
+                                        <select
+                                            name="service_id"
+                                            className="mt-1 rounded border border-zinc-700 bg-zinc-900 px-3 py-2"
+                                        >
+                                            {services
+                                                .filter(
+                                                    (service) =>
+                                                        !affected_services.some(
+                                                            (affected) => affected.service_id === service.id,
+                                                        ),
+                                                )
+                                                .map((service) => (
+                                                    <option key={service.id} value={service.id}>
+                                                        {service.name}
+                                                    </option>
+                                                ))}
+                                        </select>
+                                    </label>
+                                    <label className="block">
+                                        <span className="text-sm text-zinc-300">Status</span>
+                                        <select
+                                            name="status"
+                                            defaultValue="degraded"
+                                            className="mt-1 rounded border border-zinc-700 bg-zinc-900 px-3 py-2"
+                                        >
+                                            <option value="degraded">Degraded</option>
+                                            <option value="major_outage">Major outage</option>
+                                            <option value="maintenance">Maintenance</option>
+                                            <option value="operational">Operational</option>
+                                        </select>
+                                    </label>
+                                    <button
+                                        type="submit"
+                                        disabled={processing}
+                                        className="rounded bg-zinc-700 px-3 py-2 text-sm font-medium hover:bg-zinc-600 disabled:opacity-50"
+                                    >
+                                        Add impact
+                                    </button>
+                                    {errors.service_id && <p className="text-sm text-red-400">{errors.service_id}</p>}
+                                </>
+                            )}
+                        </Form>
+                    )}
+                </section>
 
                 <section className="mt-8">
                     <h2 className="text-lg font-semibold">Timeline</h2>

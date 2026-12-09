@@ -28,7 +28,7 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 - [x] Declare incident with title, impact, and initial state
 - [x] Status lifecycle: investigating → identified → monitoring → resolved
 - [x] Updates with publish/notify toggle
-- [ ] Affected services per incident
+- [x] Affected services per incident with per-service impact
 - [x] Resolve incident
 - [x] Responder console: incident list, declare, publish update, audit trail
 - [x] Timeline view with audit entries, public and internal updates
