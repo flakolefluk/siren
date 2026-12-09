@@ -19,16 +19,16 @@ enum Backend {
 
 impl SmsSender {
     pub fn from_config(section: &Sms) -> Self {
-        if section.driver == "telnyx" {
-            if let (Some(key), Some(profile), Some(from)) = (
+        if section.driver == "telnyx"
+            && let (Some(key), Some(profile), Some(from)) = (
                 section.telnyx_key.clone(),
                 section.telnyx_profile.clone(),
                 section.from.clone(),
-            ) {
-                return Self {
-                    backend: Backend::Telnyx { key, profile, from },
-                };
-            }
+            )
+        {
+            return Self {
+                backend: Backend::Telnyx { key, profile, from },
+            };
         }
 
         Self { backend: Backend::Log }

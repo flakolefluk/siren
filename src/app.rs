@@ -21,7 +21,7 @@ pub fn configure() -> ApplicationBuilder {
             app.singleton(async |app| {
                 let section = app.config().section::<Sms>();
 
-                Ok::<SmsSender, laravel::Error>(SmsSender::from_config(&section))
+                Ok::<SmsSender, laravel::Error>(SmsSender::from_config(section))
             });
         })
         .with_auth(|auth, _| {
