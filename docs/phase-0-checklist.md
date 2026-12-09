@@ -38,6 +38,7 @@ This checklist turns [`phase-0-spike.md`](phase-0-spike.md) into concrete, runna
 - [x] Atom feed of active and past incidents
 - [x] Internal notes excluded from public page, detail, and feed
 - [x] Append-only audit events for incident declaration and updates
+- [x] Responder console (Inertia) for incident list, declaration, publishing, and audit trail
 - [x] Console commands: `incidents:declare`, `incidents:update`
 - [x] Durable fan-out workflow (`incidents.update-fanout`)
 - [x] Durable incident lifecycle workflow (`incidents.lifecycle`) with 30-minute and 24-hour sleeps
@@ -58,7 +59,7 @@ This checklist turns [`phase-0-spike.md`](phase-0-spike.md) into concrete, runna
 - [x] Membership authorization plus bearer-token API guard
 - [x] Authenticated incident JSON routes with cross-tenant 404 and viewer 403 tests
 - [x] 10k load-test subscriber seeder (`spike:seed-subscribers`)
-- [x] Tests: 31 passing (`cargo test`)
+- [x] Tests: 42 passing (`cargo test`)
 
 ### Evidence
 

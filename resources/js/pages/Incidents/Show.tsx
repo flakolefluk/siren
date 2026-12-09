@@ -1,0 +1,206 @@
+import { Form, Head, Link } from '@inertiajs/react';
+
+interface Team {
+    id: number;
+    name: string;
+    slug: string;
+}
+
+interface Incident {
+    id: number;
+    title: string;
+    summary: string;
+    status: string;
+    impact: string;
+    started_at: string;
+    resolved_at: string | null;
+    updated_at: string;
+}
+
+interface Update {
+    id: number;
+    status: string;
+    body: string;
+    is_internal: boolean;
+    notify_subscribers: boolean;
+    published_at: string;
+}
+
+interface AuditEvent {
+    id: number;
+    action: string;
+    subject_type: string;
+    subject_id: number;
+    metadata: string | null;
+    created_at: string;
+}
+
+interface Props {
+    team: Team;
+    incident: Incident;
+    updates: Update[];
+    audit_events: AuditEvent[];
+    statuses: string[];
+    can_update: boolean;
+}
+
+export default function Show({ team, incident, updates, audit_events, statuses, can_update }: Props) {
+    return (
+        <div className="min-h-screen bg-zinc-950 px-4 py-10 text-zinc-100">
+            <Head title={`${incident.title} · ${team.name}`} />
+
+            <div className="mx-auto max-w-3xl">
+                <header className="border-b border-zinc-800 pb-4">
+                    <Link href="/app/incidents" className="text-sm text-zinc-400 hover:text-white">
+                        ← Incidents
+                    </Link>
+                    <h1 className="mt-2 text-2xl font-semibold">{incident.title}</h1>
+                    <p className="mt-1 text-sm text-zinc-400">
+                        {incident.status} · {incident.impact} impact · started{' '}
+                        {new Date(incident.started_at).toLocaleString()}
+                        {incident.resolved_at && ` · resolved ${new Date(incident.resolved_at).toLocaleString()}`}
+                    </p>
+                    <Link
+                        href={`/${team.slug}/incidents/${incident.id}`}
+                        className="mt-2 inline-block text-sm text-emerald-400 hover:text-emerald-300"
+                    >
+                        View public page
+                    </Link>
+                </header>
+
+                {incident.summary && <p className="mt-4 text-zinc-300">{incident.summary}</p>}
+
+                <section className="mt-8">
+                    <h2 className="text-lg font-semibold">Timeline</h2>
+                    {updates.length === 0 ? (
+                        <p className="mt-2 text-sm text-zinc-400">No updates yet.</p>
+                    ) : (
+                        <ol className="mt-4 space-y-4">
+                            {updates.map((update) => (
+                                <li
+                                    key={update.id}
+                                    className={`rounded border-l-4 bg-zinc-900 p-4 ${
+                                        update.is_internal ? 'border-amber-500' : 'border-emerald-500'
+                                    }`}
+                                >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <span className="text-sm font-medium uppercase tracking-wide">
+                                            {update.status}
+                                        </span>
+                                        <span className="text-xs text-zinc-500">
+                                            {update.is_internal ? 'Internal note' : 'Public update'}
+                                            {!update.notify_subscribers && ' · not notified'}
+                                            {' · '}
+                                            {new Date(update.published_at).toLocaleString()}
+                                        </span>
+                                    </div>
+                                    <p className="mt-2 whitespace-pre-wrap text-zinc-200">{update.body}</p>
+                                </li>
+                            ))}
+                        </ol>
+                    )}
+                </section>
+
+                {can_update && statuses.length > 0 && (
+                    <section className="mt-8 rounded border border-zinc-800 p-4">
+                        <h2 className="text-lg font-semibold">Publish update</h2>
+                        <Form
+                            action={`/app/incidents/${incident.id}/updates`}
+                            method="post"
+                            resetOnSuccess
+                            className="mt-4 space-y-4"
+                        >
+                            {({ errors, processing }) => (
+                                <>
+                                    <div className="grid gap-4 sm:grid-cols-2">
+                                        <label className="block">
+                                            <span className="text-sm text-zinc-300">Status</span>
+                                            <select
+                                                name="status"
+                                                defaultValue={statuses[0]}
+                                                className="mt-1 w-full rounded border border-zinc-700 bg-zinc-900 px-3 py-2"
+                                            >
+                                                {statuses.map((status) => (
+                                                    <option key={status} value={status}>
+                                                        {status}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                            {errors.status && (
+                                                <p className="mt-1 text-sm text-red-400">{errors.status}</p>
+                                            )}
+                                        </label>
+
+                                        <label className="block">
+                                            <span className="text-sm text-zinc-300">Visibility</span>
+                                            <select
+                                                name="is_internal"
+                                                defaultValue="false"
+                                                className="mt-1 w-full rounded border border-zinc-700 bg-zinc-900 px-3 py-2"
+                                            >
+                                                <option value="false">Public update</option>
+                                                <option value="true">Internal note</option>
+                                            </select>
+                                        </label>
+                                    </div>
+
+                                    <label className="block">
+                                        <span className="text-sm text-zinc-300">Message</span>
+                                        <textarea
+                                            name="body"
+                                            rows={4}
+                                            required
+                                            className="mt-1 w-full rounded border border-zinc-700 bg-zinc-900 px-3 py-2"
+                                        />
+                                        {errors.body && <p className="mt-1 text-sm text-red-400">{errors.body}</p>}
+                                    </label>
+
+                                    <label className="block">
+                                        <span className="text-sm text-zinc-300">Notify subscribers</span>
+                                        <select
+                                            name="notify_subscribers"
+                                            defaultValue="true"
+                                            className="mt-1 w-full rounded border border-zinc-700 bg-zinc-900 px-3 py-2"
+                                        >
+                                            <option value="true">Notify subscribers</option>
+                                            <option value="false">Do not notify</option>
+                                        </select>
+                                    </label>
+
+                                    <button
+                                        type="submit"
+                                        disabled={processing}
+                                        className="rounded bg-emerald-600 px-4 py-2 font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+                                    >
+                                        {processing ? 'Publishing…' : 'Publish update'}
+                                    </button>
+                                </>
+                            )}
+                        </Form>
+                    </section>
+                )}
+
+                <section className="mt-8">
+                    <h2 className="text-lg font-semibold">Audit trail</h2>
+                    {audit_events.length === 0 ? (
+                        <p className="mt-2 text-sm text-zinc-400">No audit events yet.</p>
+                    ) : (
+                        <ul className="mt-4 space-y-2 text-sm">
+                            {audit_events.map((event) => (
+                                <li
+                                    key={event.id}
+                                    className="flex items-center justify-between gap-4 border-b border-zinc-800 pb-2"
+                                >
+                                    <span className="text-zinc-300">{event.action}</span>
+                                    <span className="text-xs text-zinc-500">
+                                        {new Date(event.created_at).toLocaleString()}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </section>
+            </div>
+        </div>
+    );
+}

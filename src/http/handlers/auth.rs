@@ -38,7 +38,7 @@ pub async fn login(auth: Auth<User>, form: ValidRequest<Login>) -> laravel::Resu
 
     rate_limit::clear(&key).await?;
 
-    Ok(Redirect::to("/"))
+    Ok(Redirect::to("/app"))
 }
 
 pub async fn logout(auth: Auth<User>) -> laravel::Result<Redirect> {

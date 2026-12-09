@@ -30,7 +30,8 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 - [x] Updates with publish/notify toggle
 - [ ] Affected services per incident
 - [x] Resolve incident
-- [~] Timeline view with audit entries
+- [x] Responder console: incident list, declare, publish update, audit trail
+- [x] Timeline view with audit entries, public and internal updates
 - [x] Internal notes excluded from public views
 
 ## Subscribers

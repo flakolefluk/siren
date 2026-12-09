@@ -20,12 +20,12 @@ async fn owners_can_view_and_update_their_incidents(app: Application) -> laravel
     let user = member(team.id, Role::Owner).await?;
     let incident = Incident::factory().for_team(team.id).create().await?;
 
-    app.get(format!("/app/incidents/{}", incident.id))
+    app.get(format!("/app/api/incidents/{}", incident.id))
         .acting_as(&user)
         .await
         .assert_ok();
 
-    app.post(format!("/app/incidents/{}/updates", incident.id))
+    app.post(format!("/app/api/incidents/{}/updates", incident.id))
         .acting_as(&user)
         .json(json!({
             "status": "identified",
@@ -44,12 +44,12 @@ async fn another_teams_incident_is_not_found(app: Application) -> laravel::Resul
     let user = member(team.id, Role::Owner).await?;
     let incident = Incident::factory().for_team(other_team.id).create().await?;
 
-    app.get(format!("/app/incidents/{}", incident.id))
+    app.get(format!("/app/api/incidents/{}", incident.id))
         .acting_as(&user)
         .await
         .assert_not_found();
 
-    app.post(format!("/app/incidents/{}/updates", incident.id))
+    app.post(format!("/app/api/incidents/{}/updates", incident.id))
         .acting_as(&user)
         .json(json!({
             "status": "identified",
@@ -67,12 +67,12 @@ async fn viewers_can_view_but_cannot_update(app: Application) -> laravel::Result
     let user = member(team.id, Role::Viewer).await?;
     let incident = Incident::factory().for_team(team.id).create().await?;
 
-    app.get(format!("/app/incidents/{}", incident.id))
+    app.get(format!("/app/api/incidents/{}", incident.id))
         .acting_as(&user)
         .await
         .assert_ok();
 
-    app.post(format!("/app/incidents/{}/updates", incident.id))
+    app.post(format!("/app/api/incidents/{}/updates", incident.id))
         .acting_as(&user)
         .json(json!({
             "status": "identified",
@@ -89,7 +89,7 @@ async fn guests_are_redirected_to_login(app: Application) -> laravel::Result<()>
     let team = Team::factory().create().await?;
     let incident = Incident::factory().for_team(team.id).create().await?;
 
-    app.get(format!("/app/incidents/{}", incident.id))
+    app.get(format!("/app/api/incidents/{}", incident.id))
         .await
         .assert_redirect();
 
@@ -107,9 +107,9 @@ async fn a_seeded_user_can_log_in_and_view_an_incident(app: Application) -> lara
         .form([("email", user.email.as_str()), ("password", "password")])
         .await;
 
-    login.assert_redirect_to("/");
+    login.assert_redirect_to("/app");
 
-    app.get(format!("/app/incidents/{}", incident.id))
+    app.get(format!("/app/api/incidents/{}", incident.id))
         .with_cookies_from(&login)
         .await
         .assert_ok();

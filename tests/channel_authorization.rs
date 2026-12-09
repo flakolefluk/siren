@@ -27,7 +27,7 @@ async fn team_members_can_subscribe_to_their_incident_channel(app: Application) 
         .post("/login")
         .form([("email", user.email.as_str()), ("password", "password")])
         .await;
-    login.assert_redirect_to("/");
+    login.assert_redirect_to("/app");
     let csrf = login.cookie("XSRF-TOKEN").expect("csrf cookie").to_owned();
 
     app.post("/broadcasting/auth")
@@ -63,7 +63,7 @@ async fn another_teams_channel_is_forbidden(app: Application) -> laravel::Result
         .post("/login")
         .form([("email", user.email.as_str()), ("password", "password")])
         .await;
-    login.assert_redirect_to("/");
+    login.assert_redirect_to("/app");
     let csrf = login.cookie("XSRF-TOKEN").expect("csrf cookie").to_owned();
 
     app.post("/broadcasting/auth")

@@ -5,7 +5,7 @@ use laravel::search::Searchable;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Membership, User};
+use crate::models::{Membership, Team, User};
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
@@ -31,6 +31,15 @@ impl IncidentStatus {
 
     pub fn is_resolved(self) -> bool {
         matches!(self, Self::Resolved)
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Investigating => "investigating",
+            Self::Identified => "identified",
+            Self::Monitoring => "monitoring",
+            Self::Resolved => "resolved",
+        }
     }
 }
 
@@ -66,6 +75,14 @@ pub struct IncidentPolicy;
 
 #[policy]
 impl IncidentPolicy {
+    pub async fn create(user: &User, team: &Team) -> laravel::Result<Access> {
+        match Membership::role_for(user.id, team.id).await? {
+            Some(role) if role.can_update_incidents() => Ok(Access::allow()),
+            Some(_) => Ok(Access::deny("Viewers cannot declare incidents.")),
+            None => Ok(Access::deny_as_not_found()),
+        }
+    }
+
     pub async fn view(user: &User, incident: &Incident) -> laravel::Result<Access> {
         match Membership::role_for(user.id, incident.team_id).await? {
             Some(_) => Ok(Access::allow()),

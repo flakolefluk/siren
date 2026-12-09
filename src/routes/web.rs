@@ -1,6 +1,8 @@
 use laravel::prelude::*;
 
-use crate::http::handlers::{auth, incident_updates, incidents, status_pages, welcome};
+use crate::http::handlers::{
+    auth, console_incident_updates, console_incidents, incident_updates, incidents, status_pages, welcome,
+};
 
 pub fn routes(route: &mut Router) {
     route.get("/", welcome::show);
@@ -9,8 +11,15 @@ pub fn routes(route: &mut Router) {
     route.post("/login", auth::login);
     route.post("/logout", auth::logout);
 
-    route.get("/app/incidents/{incident}", incidents::show);
-    route.post("/app/incidents/{incident}/updates", incident_updates::store);
+    route.get("/app", console_incidents::index);
+    route.get("/app/incidents", console_incidents::index);
+    route.get("/app/incidents/create", console_incidents::create);
+    route.post("/app/incidents", console_incidents::store);
+    route.get("/app/incidents/{incident}", console_incidents::show);
+    route.post("/app/incidents/{incident}/updates", console_incident_updates::store);
+
+    route.get("/app/api/incidents/{incident}", incidents::show);
+    route.post("/app/api/incidents/{incident}/updates", incident_updates::store);
 
     route.get("/{team}/feed", status_pages::feed);
     route.get("/{team}/incidents/{incident}", status_pages::incident);
