@@ -62,7 +62,7 @@ This checklist turns [`phase-0-spike.md`](phase-0-spike.md) into concrete, runna
 - [x] Membership authorization plus bearer-token API guard
 - [x] Authenticated incident JSON routes with cross-tenant 404 and viewer 403 tests
 - [x] 10k load-test subscriber seeder (`spike:seed-subscribers`)
-- [x] Tests: 46 passing (`cargo test`)
+- [x] Tests: 50 passing (`cargo test`)
 
 ### Evidence
 
@@ -232,8 +232,8 @@ GET  /api/incidents/1 (other team token)    404
 | E5 | Realtime | **Done locally** | `reverb` feature + local server; public `status-page.{team_id}` and private `team.{team}.incidents` channels; broadcast test + real `ws` client received `IncidentUpdated`; **1,000 concurrent subscribers in 1.39s**, 0 failures, Reverb RSS 10 MB → 36 MB. Still need Inertia live props, reconnect-after-deploy, and SSE comparison |
 | E6 | Search | **Done locally** | pgvector + HNSW on `incidents.embedding`; keyword/semantic/hybrid over 10,000 incidents: **94.6 ms / 23.5 ms / 156.4 ms**; tenant-scoped filter test passes; import 10k in 53.47s. Uses a deterministic local bag-of-words embedder, so relevance quality is not validated yet |
 | E7 | Deploy/observe | **Not started** | Needs Laravel Cloud preview env, `/up`, OTLP, scale-to-zero |
-| E8 | Upgrade cost | **Not started** | Pin `0.1.4`; run when `0.1.5+` lands |
-| E9 | Tenant isolation | **Done locally** | Memberships + session login + async `IncidentPolicy`; bearer-token API guard; tests cover owner update, viewer 403, cross-tenant 404, guest redirect, valid login, invalid credentials, login 429, API 401/200/404. Email verification and password reset UI are not built |
+| E8 | Upgrade cost | **Done** | Upgraded `0.1.4` → `0.2.0`: one API change (`migrations!`), all tests and CI green |
+| E9 | Tenant isolation | **Done locally** | Memberships + session login + async `IncidentPolicy`; bearer-token API guard; tests cover owner update, viewer 403, cross-tenant 404, guest redirect, valid login, invalid credentials, login 429, API 401/200/404. Email verification and password reset flows are built |
 | E10 | Agent delivery | **Partial** | The slice was built with the installed skills; measure a fresh agent PR next |
 
 ---

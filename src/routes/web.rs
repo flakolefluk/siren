@@ -1,9 +1,10 @@
-use laravel::http::middleware::ValidateSignature;
+use laravel::auth::{Authenticate, RedirectIfAuthenticated};
+use laravel::http::middleware::{Throttle, ValidateSignature};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    auth, console_incident_updates, console_incidents, incident_updates, incidents, status_pages, subscriptions,
-    welcome,
+    auth, console_incident_updates, console_incidents, email_verification, incident_updates, incidents, passwords,
+    status_pages, subscriptions, welcome,
 };
 
 pub fn routes(route: &mut Router) {
@@ -12,6 +13,23 @@ pub fn routes(route: &mut Router) {
     route.get("/login", auth::show);
     route.post("/login", auth::login);
     route.post("/logout", auth::logout);
+
+    route.middleware(RedirectIfAuthenticated).group(|route| {
+        route.get("/forgot-password", passwords::show_forgot_password);
+        route.post("/forgot-password", passwords::send_reset_link);
+        route.get("/reset-password/{token}", passwords::show_reset_password);
+        route.post("/reset-password", passwords::reset_password);
+    });
+
+    route.middleware(Authenticate).group(|route| {
+        route.get("/verify-email", email_verification::notice);
+        route
+            .post("/verify-email", email_verification::resend)
+            .middleware(Throttle::per_minute(6).bucket("verification-resend"));
+        route
+            .get("/verify-email/{id}/{hash}", email_verification::verify)
+            .middleware(Throttle::per_minute(6).bucket("verification-verify"));
+    });
 
     route.get("/app", console_incidents::index);
     route.get("/app/incidents", console_incidents::index);

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Verify your email · Siren</title>
+    <style>
+        body { font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; max-width: 28rem; margin: 6rem auto; padding: 0 1.25rem; line-height: 1.5; }
+        h1 { font-size: 1.5rem; }
+        button { margin-top: 1.25rem; padding: .7rem 1rem; border: 0; border-radius: .5rem; background: #059669; color: white; font-weight: 600; cursor: pointer; }
+        .notice { color: #15803d; }
+        a { color: #059669; }
+    </style>
+</head>
+<body>
+    <h1>Verify your email</h1>
+    <p>We sent a verification link to <strong>{{ email }}</strong>. Open it to finish signing in.</p>
+
+    {% if session("status") %}<p class="notice">{{ session("status") }}</p>{% endif %}
+
+    <form method="POST" action="/verify-email">
+        {{ csrf_field() }}
+        <button type="submit">Resend verification link</button>
+    </form>
+
+    <p><a href="/app">Continue to the console</a></p>
+</body>
+</html>

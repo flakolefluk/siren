@@ -9,7 +9,7 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 - [x] Teams and memberships
 - [x] Roles: owner, admin, responder, viewer
 - [x] Session auth (email/password) with login rate limiting
-- [~] Email verification and password reset
+- [x] Email verification and password reset flows
 - [ ] GitHub / Google social login
 - [x] API tokens
 - [~] Tenant context propagated into jobs and workflows
