@@ -22,6 +22,7 @@ pub struct Subscription {
     pub id: i64,
     pub subscriber_id: i64,
     pub team_id: i64,
+    pub service_id: Option<i64>,
     pub channel: Channel,
     pub verified_at: Option<Timestamp>,
     pub created_at: Timestamp,
@@ -36,6 +37,7 @@ impl SubscriptionFactory {
         create!(Subscription {
             subscriber_id: 1,
             team_id: 1,
+            service_id: None::<i64>,
             channel: Channel::Email,
             verified_at: Some(laravel::now()),
         })

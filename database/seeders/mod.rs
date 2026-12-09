@@ -55,6 +55,7 @@ pub async fn database() -> laravel::Result<()> {
             create!(Subscription {
                 subscriber_id: subscriber.id,
                 team_id: team.id,
+                service_id: None::<i64>,
                 channel: Channel::Email,
                 verified_at: Some(laravel::now()),
             })

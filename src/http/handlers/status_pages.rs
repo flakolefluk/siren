@@ -21,6 +21,7 @@ pub struct StatusPageSnapshot {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct StatusPageService {
+    pub id: i64,
     pub name: String,
     pub status: ServiceStatus,
     pub updated_at: Timestamp,
@@ -158,6 +159,7 @@ async fn build_snapshot(team_id: i64) -> laravel::Result<StatusPageSnapshot> {
         .await?
         .into_iter()
         .map(|service| StatusPageService {
+            id: service.id,
             name: service.name,
             status: service.status,
             updated_at: service.updated_at,

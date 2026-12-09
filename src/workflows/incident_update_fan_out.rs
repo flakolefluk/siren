@@ -3,7 +3,7 @@ use laravel::queue::Queueable;
 use laravel::workflow::{Run, workflow};
 
 use crate::jobs::DeliverNotification;
-use crate::models::{Delivery, DeliveryStatus, Incident, IncidentUpdate, Subscription};
+use crate::models::{Delivery, DeliveryStatus, Incident, IncidentService, IncidentUpdate, Subscription};
 
 #[derive(Queueable)]
 pub struct IncidentUpdateFanOut {
@@ -37,6 +37,22 @@ impl IncidentUpdateFanOut {
             .filter(Subscription::verified_at.is_not_null())
             .get()
             .await?;
+
+        let affected_service_ids: Vec<i64> = IncidentService::query()
+            .filter(IncidentService::incident_id.eq(incident.id))
+            .get()
+            .await?
+            .into_iter()
+            .map(|impact| impact.service_id)
+            .collect();
+
+        let subscriptions: Vec<Subscription> = subscriptions
+            .into_iter()
+            .filter(|subscription| match subscription.service_id {
+                Some(service_id) => affected_service_ids.is_empty() || affected_service_ids.contains(&service_id),
+                None => true,
+            })
+            .collect();
 
         let mut created = 0;
 

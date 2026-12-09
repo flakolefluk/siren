@@ -38,7 +38,7 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 
 - [x] Email subscription with double opt-in
 - [x] Double opt-in and signed unsubscribe
-- [ ] Per-service subscriptions
+- [x] Per-service subscriptions and fan-out filtering
 - [~] Email delivery through Resend (log mailer, provider-ready)
 - [ ] SMS through Telnyx behind a feature flag
 - [x] Delivery log in the responder console
@@ -76,11 +76,11 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 
 ## Feature flags
 
-- [ ] `ai_incident_summary`
-- [ ] `hybrid_search`
-- [ ] `sms_notifications`
-- [ ] `new_status_page`
-- [ ] `custom_domains`
+- [x] `ai_incident_summary`
+- [x] `hybrid_search`
+- [x] `sms_notifications` (flag; SMS delivery not built)
+- [x] `new_status_page`
+- [x] `custom_domains`
 
 ## Operations
 

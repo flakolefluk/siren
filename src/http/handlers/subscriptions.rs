@@ -3,7 +3,7 @@ use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::url;
 
-use crate::models::{Channel, Subscriber, Subscription, Team};
+use crate::models::{Channel, Service, Subscriber, Subscription, Team};
 use crate::workflows::SubscriberVerification;
 
 #[laravel::input]
@@ -12,9 +12,21 @@ pub struct Subscribe {
     #[transform(lowercase)]
     #[validate(required, email)]
     pub email: String,
+    #[serde(default)]
+    pub service_id: Option<String>,
 }
 
 pub async fn store(team: Team, Valid(input): Valid<Subscribe>) -> laravel::Result<Redirect> {
+    let service_id = input.service_id.as_deref().and_then(|value| value.parse::<i64>().ok());
+
+    if let Some(service_id) = service_id {
+        let service = Service::find_or_fail(service_id).await?;
+
+        if service.team_id != team.id {
+            return Ok(Redirect::to(format!("/{}", team.slug)).with("status", "Unknown service."));
+        }
+    }
+
     let subscriber = match Subscriber::query()
         .filter(Subscriber::email.eq(input.email.as_str()))
         .first()
@@ -34,6 +46,10 @@ pub async fn store(team: Team, Valid(input): Valid<Subscribe>) -> laravel::Resul
         .filter(Subscription::subscriber_id.eq(subscriber.id))
         .filter(Subscription::team_id.eq(team.id))
         .filter(Subscription::channel.eq(Channel::Email))
+        .filter(match service_id {
+            Some(service_id) => Subscription::service_id.eq(service_id),
+            None => Subscription::service_id.is_null(),
+        })
         .first()
         .await?;
 
@@ -50,6 +66,7 @@ pub async fn store(team: Team, Valid(input): Valid<Subscribe>) -> laravel::Resul
             create!(Subscription {
                 subscriber_id: subscriber.id,
                 team_id: team.id,
+                service_id,
                 channel: Channel::Email,
                 verified_at: None::<laravel::time::Timestamp>,
             })
