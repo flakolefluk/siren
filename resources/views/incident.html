@@ -19,6 +19,7 @@
         .status-operational { color: #15803d; }
         .status-degraded, .status-maintenance { color: #a16207; }
         .status-major_outage { color: #b91c1c; }
+        .postmortem { border-top: 1px solid #8883; margin-top: 1.5rem; }
     </style>
 </head>
 <body>
@@ -62,6 +63,11 @@
             <p class="meta">{{ update.published_at }}</p>
         </article>
         {% endfor %}
+
+        {% if has_postmortem %}
+        <h2>Postmortem</h2>
+        <article class="postmortem">{{ postmortem }}</article>
+        {% endif %}
     </main>
 
     <footer>

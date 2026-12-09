@@ -6,7 +6,7 @@ use laravel::prelude::*;
 use crate::actions;
 use crate::models::{
     AuditEvent, Delivery, Impact, Incident, IncidentPolicy, IncidentService, IncidentStatus, IncidentUpdate,
-    Membership, Service, ServiceStatus, Team, User,
+    Membership, Postmortem, Service, ServiceStatus, Team, User,
 };
 
 #[derive(Debug, thiserror::Error, Status)]
@@ -137,6 +137,11 @@ pub async fn show(user: Authenticated<User>, incident: Incident) -> laravel::Res
         })
         .collect();
 
+    let postmortem = Postmortem::query()
+        .filter(Postmortem::incident_id.eq(incident.id))
+        .first()
+        .await?;
+
     let statuses: Vec<&'static str> = [
         IncidentStatus::Investigating,
         IncidentStatus::Identified,
@@ -158,6 +163,7 @@ pub async fn show(user: Authenticated<User>, incident: Incident) -> laravel::Res
             deliveries,
             services,
             affected_services,
+            postmortem,
             statuses,
             can_update => membership.role.can_update_incidents(),
         },

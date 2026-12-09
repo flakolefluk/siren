@@ -57,6 +57,14 @@ interface AffectedService {
     status: string;
 }
 
+interface Postmortem {
+    id: number;
+    status: string;
+    body: string;
+    html: string;
+    published_at: string | null;
+}
+
 interface Props {
     team: Team;
     incident: Incident;
@@ -65,6 +73,7 @@ interface Props {
     deliveries: Delivery[];
     services: Service[];
     affected_services: AffectedService[];
+    postmortem: Postmortem | null;
     statuses: string[];
     can_update: boolean;
 }
@@ -77,6 +86,7 @@ export default function Show({
     deliveries,
     services,
     affected_services,
+    postmortem,
     statuses,
     can_update,
 }: Props) {
@@ -299,6 +309,81 @@ export default function Show({
                         </Form>
                     </section>
                 )}
+
+                <section className="mt-8">
+                    <h2 className="text-lg font-semibold">Postmortem</h2>
+                    {postmortem ? (
+                        <p className="mt-2 text-sm text-zinc-400">
+                            Status: {postmortem.status}
+                            {postmortem.published_at &&
+                                ` · published ${new Date(postmortem.published_at).toLocaleString()}`}
+                        </p>
+                    ) : (
+                        <p className="mt-2 text-sm text-zinc-400">No postmortem written yet.</p>
+                    )}
+
+                    {can_update && (
+                        <Form
+                            action={`/app/incidents/${incident.id}/postmortem`}
+                            method="post"
+                            className="mt-4 space-y-3"
+                        >
+                            {({ errors, processing }) => (
+                                <>
+                                    <textarea
+                                        name="body"
+                                        rows={10}
+                                        defaultValue={postmortem?.body ?? ''}
+                                        placeholder="Write the postmortem in Markdown…"
+                                        className="w-full rounded border border-zinc-700 bg-zinc-900 px-3 py-2 font-mono text-sm"
+                                    />
+                                    {errors.body && <p className="text-sm text-red-400">{errors.body}</p>}
+                                    <div className="flex flex-wrap items-center gap-3">
+                                        <label className="flex items-center gap-2 text-sm text-zinc-300">
+                                            <select
+                                                name="submit_for_review"
+                                                defaultValue="false"
+                                                className="rounded border border-zinc-700 bg-zinc-900 px-3 py-2"
+                                            >
+                                                <option value="false">Save draft</option>
+                                                <option value="true">Submit for review</option>
+                                            </select>
+                                        </label>
+                                        <button
+                                            type="submit"
+                                            disabled={processing}
+                                            className="rounded bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+                                        >
+                                            {processing ? 'Saving…' : 'Save postmortem'}
+                                        </button>
+                                    </div>
+                                </>
+                            )}
+                        </Form>
+                    )}
+
+                    {can_update && postmortem && postmortem.status !== 'published' && (
+                        <Form
+                            action={`/app/incidents/${incident.id}/postmortem/publish`}
+                            method="post"
+                            className="mt-3"
+                        >
+                            <button
+                                type="submit"
+                                className="rounded bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-500"
+                            >
+                                Publish postmortem
+                            </button>
+                        </Form>
+                    )}
+
+                    {postmortem && postmortem.html && (
+                        <article
+                            className="mt-4 rounded border border-zinc-800 bg-zinc-900 p-4 text-zinc-200"
+                            dangerouslySetInnerHTML={{ __html: postmortem.html }}
+                        />
+                    )}
+                </section>
 
                 <section className="mt-8">
                     <h2 className="text-lg font-semibold">Delivery log</h2>

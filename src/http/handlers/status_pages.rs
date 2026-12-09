@@ -1,10 +1,13 @@
 use laravel::cache;
 use laravel::prelude::*;
 use laravel::time::Timestamp;
-use laravel::view::View;
+use laravel::view::{Html, View};
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Impact, Incident, IncidentService, IncidentStatus, IncidentUpdate, Service, ServiceStatus, Team};
+use crate::models::{
+    Impact, Incident, IncidentService, IncidentStatus, IncidentUpdate, Postmortem, PostmortemStatus, Service,
+    ServiceStatus, Team,
+};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct StatusPageSnapshot {
@@ -110,7 +113,13 @@ pub async fn incident(team: Team, incident: Incident) -> laravel::Result<Respons
         })
         .collect();
 
-    Ok(view(
+    let postmortem = Postmortem::query()
+        .filter(Postmortem::incident_id.eq(incident.id))
+        .filter(Postmortem::status.eq(PostmortemStatus::Published))
+        .first()
+        .await?;
+
+    let page = view(
         "incident",
         data! {
             slug => team.slug,
@@ -118,13 +127,20 @@ pub async fn incident(team: Team, incident: Incident) -> laravel::Result<Respons
             accent_color => team.accent_color,
             logo_url => team.logo_url,
             support_url => team.support_url,
+            has_postmortem => postmortem.is_some(),
             incident,
             updates,
             affected_services,
         },
     )
-    .with_header("cache-control", "no-store")
-    .into_response())
+    .with_header("cache-control", "no-store");
+
+    let page = match postmortem {
+        Some(postmortem) => page.with_html("postmortem", Html::raw(postmortem.html)),
+        None => page,
+    };
+
+    Ok(page.into_response())
 }
 
 pub async fn feed(team: Team) -> laravel::Result<View> {

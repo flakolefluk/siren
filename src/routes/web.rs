@@ -4,7 +4,7 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     auth, console_incident_updates, console_incidents, email_verification, incident_services, incident_updates,
-    incidents, passwords, status_pages, subscriptions, welcome,
+    incidents, passwords, postmortems, status_pages, subscriptions, welcome,
 };
 
 pub fn routes(route: &mut Router) {
@@ -42,6 +42,8 @@ pub fn routes(route: &mut Router) {
         "/app/incidents/{incident}/services/{service}",
         incident_services::destroy,
     );
+    route.post("/app/incidents/{incident}/postmortem", postmortems::store);
+    route.post("/app/incidents/{incident}/postmortem/publish", postmortems::publish);
 
     route.get("/app/api/incidents/{incident}", incidents::show);
     route.post("/app/api/incidents/{incident}/updates", incident_updates::store);

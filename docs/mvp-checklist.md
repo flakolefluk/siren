@@ -64,8 +64,8 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 
 ## Postmortems
 
-- [~] Draft/review/publish state and approval workflow
-- [ ] Markdown editor with sanitization
+- [x] Draft/review/publish state and approval workflow
+- [x] Markdown editor with HTML escaping and sanitization
 - [ ] Attachments via S3-compatible storage
 
 ## Audit
