@@ -1,7 +1,10 @@
+use laravel::auth::{Access, policy};
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
+
+use crate::models::{Membership, Team, User};
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
@@ -21,6 +24,34 @@ pub struct Service {
     pub position: i64,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+}
+
+pub struct ServicePolicy;
+
+#[policy]
+impl ServicePolicy {
+    pub async fn view(user: &User, service: &Service) -> laravel::Result<Access> {
+        match Membership::role_for(user.id, service.team_id).await? {
+            Some(_) => Ok(Access::allow()),
+            None => Ok(Access::deny_as_not_found()),
+        }
+    }
+
+    pub async fn update(user: &User, service: &Service) -> laravel::Result<Access> {
+        match Membership::role_for(user.id, service.team_id).await? {
+            Some(role) if role.can_update_incidents() => Ok(Access::allow()),
+            Some(_) => Ok(Access::deny("Viewers cannot manage services.")),
+            None => Ok(Access::deny_as_not_found()),
+        }
+    }
+
+    pub async fn create(user: &User, team: &Team) -> laravel::Result<Access> {
+        match Membership::role_for(user.id, team.id).await? {
+            Some(role) if role.can_update_incidents() => Ok(Access::allow()),
+            Some(_) => Ok(Access::deny("Viewers cannot manage services.")),
+            None => Ok(Access::deny_as_not_found()),
+        }
+    }
 }
 
 #[factory(Service)]

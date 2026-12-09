@@ -2,12 +2,8 @@ use laravel::errors::Status;
 use laravel::http::Download;
 use laravel::prelude::*;
 
-use crate::models::{AuditEvent, Membership, User};
-
-#[derive(Debug, thiserror::Error, Status)]
-#[error("You do not belong to a team yet.")]
-#[status(404)]
-pub struct NoTeam;
+use super::console::current_team;
+use crate::models::{AuditEvent, User};
 
 #[derive(Debug, thiserror::Error, Status)]
 #[error("Only owners and admins can export the audit log.")]
@@ -15,12 +11,7 @@ pub struct NoTeam;
 pub struct Forbidden;
 
 pub async fn export(user: Authenticated<User>) -> laravel::Result<Download> {
-    let membership = Membership::query()
-        .filter(Membership::user_id.eq(user.id))
-        .order_by(Membership::id.asc())
-        .first()
-        .await?
-        .ok_or(NoTeam)?;
+    let (_team, membership) = current_team(&user).await?;
 
     if !membership.role.can_manage_team() {
         return Err(Forbidden.into());

@@ -1,18 +1,13 @@
-use laravel::errors::Status;
 use laravel::inertia::{self, Page, props};
 use laravel::model::update;
 use laravel::prelude::*;
 
+use super::console::current_team;
 use crate::actions;
 use crate::models::{
     AuditEvent, Delivery, Impact, Incident, IncidentPolicy, IncidentService, IncidentStatus, IncidentUpdate,
-    Membership, Postmortem, Service, ServiceStatus, Team, User,
+    Postmortem, Service, ServiceStatus, User,
 };
-
-#[derive(Debug, thiserror::Error, Status)]
-#[error("You do not belong to a team yet.")]
-#[status(404)]
-pub struct NoTeam;
 
 #[derive(serde::Serialize)]
 pub struct AffectedService {
@@ -177,21 +172,4 @@ pub async fn show(user: Authenticated<User>, incident: Incident) -> laravel::Res
             can_update => membership.role.can_update_incidents(),
         },
     ))
-}
-
-async fn current_team(user: &User) -> laravel::Result<(Team, Membership)> {
-    let membership = Membership::query()
-        .filter(Membership::user_id.eq(user.id))
-        .order_by(Membership::id.asc())
-        .first()
-        .await?
-        .ok_or(NoTeam)?;
-
-    let team = Team::query()
-        .filter(Team::id.eq(membership.team_id))
-        .first()
-        .await?
-        .ok_or(NoTeam)?;
-
-    Ok((team, membership))
 }

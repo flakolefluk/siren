@@ -18,7 +18,7 @@ pub use incident_service::IncidentService;
 pub use incident_update::IncidentUpdate;
 pub use membership::{Membership, MembershipFactory, Role};
 pub use postmortem::{Postmortem, PostmortemFactory, PostmortemStatus};
-pub use service::{Service, ServiceFactory, ServiceStatus};
+pub use service::{Service, ServiceFactory, ServicePolicy, ServiceStatus};
 pub use subscriber::{Subscriber, SubscriberFactory};
 pub use subscription::{Channel, Subscription, SubscriptionFactory};
 pub use team::{Team, TeamFactory};

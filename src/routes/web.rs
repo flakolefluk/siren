@@ -3,8 +3,8 @@ use laravel::http::middleware::{Throttle, ValidateSignature};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    audit_exports, auth, console_incident_updates, console_incidents, email_verification, incident_services,
-    incident_updates, incidents, passwords, postmortems, status_pages, subscriptions, welcome,
+    audit_exports, auth, console_incident_updates, console_incidents, console_services, email_verification,
+    incident_services, incident_updates, incidents, passwords, postmortems, status_pages, subscriptions, welcome,
 };
 
 pub fn routes(route: &mut Router) {
@@ -34,6 +34,13 @@ pub fn routes(route: &mut Router) {
     route.get("/app", console_incidents::index);
     route.get("/app/incidents", console_incidents::index);
     route.get("/app/audit.csv", audit_exports::export);
+
+    route.get("/app/services", console_services::index);
+    route.get("/app/services/create", console_services::create);
+    route.post("/app/services", console_services::store);
+    route.get("/app/services/{service}/edit", console_services::edit);
+    route.patch("/app/services/{service}", console_services::update);
+    route.delete("/app/services/{service}", console_services::destroy);
     route.get("/app/incidents/create", console_incidents::create);
     route.post("/app/incidents", console_incidents::store);
     route.get("/app/incidents/{incident}", console_incidents::show);
