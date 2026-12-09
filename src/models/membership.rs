@@ -16,6 +16,10 @@ impl Role {
     pub fn can_update_incidents(self) -> bool {
         matches!(self, Self::Owner | Self::Admin | Self::Responder)
     }
+
+    pub fn can_manage_team(self) -> bool {
+        matches!(self, Self::Owner | Self::Admin)
+    }
 }
 
 #[model]

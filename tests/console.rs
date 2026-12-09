@@ -116,6 +116,42 @@ async fn viewers_cannot_declare_incidents(app: Application) -> laravel::Result<(
 }
 
 #[laravel::test]
+async fn the_console_shows_similar_incidents(app: Application) -> laravel::Result<()> {
+    let team = Team::factory().create().await?;
+    let user = member(team.id, Role::Owner).await?;
+
+    let incident = Incident::factory()
+        .for_team(team.id)
+        .state(|incident, _| {
+            incident
+                .title("Database connection pool exhausted")
+                .summary("The primary database connection pool is saturated")
+        })
+        .create()
+        .await?;
+
+    let other = Incident::factory()
+        .for_team(team.id)
+        .state(|incident, _| {
+            incident
+                .title("Database latency after failover")
+                .summary("The database connection pool is saturated again")
+        })
+        .resolved()
+        .create()
+        .await?;
+
+    app.get(format!("/app/incidents/{}", incident.id))
+        .acting_as(&user)
+        .await
+        .assert_inertia()
+        .component("Incidents/Show")
+        .first("similar", |similar| similar.equals("id", other.id).etc());
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn guests_are_redirected_to_login(app: Application) {
     app.get("/app/incidents").await.assert_redirect_to("/login");
 }

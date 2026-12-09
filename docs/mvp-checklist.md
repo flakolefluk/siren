@@ -60,7 +60,7 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 
 - [x] Keyword search
 - [x] Hybrid/semantic search behind a flag
-- [ ] Similar incidents panel
+- [x] Similar incidents panel
 
 ## Postmortems
 
@@ -71,8 +71,8 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 ## Audit
 
 - [x] Append-only incident audit events
-- [ ] Audit coverage for membership/status page/postmortem changes
-- [ ] CSV export and retention policy
+- [~] Audit coverage: incidents, services, postmortems (memberships pending)
+- [x] CSV export (retention policy pending)
 
 ## Feature flags
 
@@ -86,5 +86,5 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 
 - [x] Health check at `/up`
 - [ ] Structured logs, request IDs, OpenTelemetry traces, Sentry
-- [ ] Queue dashboard or failed-job CLI
+- [x] Failed-job CLI (`queue:failed/retry/forget/flush`)
 - [ ] Backup/restore runbook

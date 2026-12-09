@@ -1,3 +1,4 @@
+pub mod audit_exports;
 pub mod auth;
 pub mod console_incident_updates;
 pub mod console_incidents;

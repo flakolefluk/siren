@@ -74,6 +74,7 @@ interface Props {
     services: Service[];
     affected_services: AffectedService[];
     postmortem: Postmortem | null;
+    similar: Incident[];
     statuses: string[];
     can_update: boolean;
 }
@@ -87,6 +88,7 @@ export default function Show({
     services,
     affected_services,
     postmortem,
+    similar,
     statuses,
     can_update,
 }: Props) {
@@ -404,6 +406,30 @@ export default function Show({
                                         {delivery.status}
                                         {delivery.sent_at && ` · ${new Date(delivery.sent_at).toLocaleString()}`}
                                         {delivery.error && ` · ${delivery.error}`}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </section>
+
+                <section className="mt-8">
+                    <h2 className="text-lg font-semibold">Similar incidents</h2>
+                    {similar.length === 0 ? (
+                        <p className="mt-2 text-sm text-zinc-400">No similar incidents found.</p>
+                    ) : (
+                        <ul className="mt-4 space-y-2 text-sm">
+                            {similar.map((other) => (
+                                <li key={other.id} className="border-b border-zinc-800 pb-2">
+                                    <Link
+                                        href={`/app/incidents/${other.id}`}
+                                        className="text-emerald-400 hover:text-emerald-300"
+                                    >
+                                        {other.title}
+                                    </Link>
+                                    <span className="ml-2 text-xs text-zinc-500">
+                                        {other.status} · {other.impact} ·{' '}
+                                        {new Date(other.started_at).toLocaleDateString()}
                                     </span>
                                 </li>
                             ))}

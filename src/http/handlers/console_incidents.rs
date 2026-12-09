@@ -142,6 +142,14 @@ pub async fn show(user: Authenticated<User>, incident: Incident) -> laravel::Res
         .first()
         .await?;
 
+    let similar = Incident::search(incident.title.as_str())
+        .filter(Incident::team_id.eq(team.id))
+        .filter(Incident::id.ne(incident.id))
+        .semantic()
+        .limit(5)
+        .get()
+        .await?;
+
     let statuses: Vec<&'static str> = [
         IncidentStatus::Investigating,
         IncidentStatus::Identified,
@@ -164,6 +172,7 @@ pub async fn show(user: Authenticated<User>, incident: Incident) -> laravel::Res
             services,
             affected_services,
             postmortem,
+            similar,
             statuses,
             can_update => membership.role.can_update_incidents(),
         },
