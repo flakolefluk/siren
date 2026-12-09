@@ -9,6 +9,10 @@ pub struct IncidentUpdate {
     pub incident_id: i64,
     pub status: IncidentStatus,
     pub body: String,
+    #[default]
+    pub is_internal: bool,
+    #[default]
+    pub notify_subscribers: bool,
     pub published_at: Timestamp,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,

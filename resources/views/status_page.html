@@ -4,26 +4,34 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ snapshot.team_name }} status</title>
+    <link rel="alternate" type="application/atom+xml" title="{{ snapshot.team_name }} incidents" href="/{{ snapshot.slug }}/feed">
     <style>
-        :root { color-scheme: light dark; }
+        :root { color-scheme: light dark; --accent: {{ snapshot.accent_color }}; }
         body { font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; max-width: 46rem; margin: 4rem auto; padding: 0 1.25rem; line-height: 1.55; }
-        header { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; border-bottom: 1px solid #8884; padding-bottom: 1rem; }
+        header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-bottom: 2px solid var(--accent); padding-bottom: 1rem; }
+        header img { max-height: 2.5rem; }
         h1 { margin: 0; font-size: 1.6rem; }
-        h2 { margin: 0 0 .25rem; font-size: 1.1rem; }
+        a { color: var(--accent); }
+        h2 { margin: 2rem 0 .25rem; font-size: 1.1rem; }
         ul { list-style: none; padding: 0; }
         li { display: flex; justify-content: space-between; gap: 1rem; padding: .65rem 0; border-bottom: 1px solid #8882; }
         .status { font-variant: small-caps; font-weight: 600; }
         .status-operational { color: #15803d; }
         .status-degraded, .status-maintenance { color: #a16207; }
         .status-major_outage { color: #b91c1c; }
-        .incident { border: 1px solid #8883; border-radius: .75rem; padding: 1rem; margin-top: 1rem; }
+        .incident { border: 1px solid #8883; border-left: 4px solid var(--accent); border-radius: .75rem; padding: 1rem; margin-top: 1rem; }
         .meta { color: #666; font-size: .85rem; }
         .empty { color: #15803d; font-weight: 600; }
     </style>
 </head>
 <body>
     <header>
-        <h1>{{ snapshot.team_name }}</h1>
+        <div>
+            {% if snapshot.logo_url %}
+            <img src="{{ snapshot.logo_url }}" alt="{{ snapshot.team_name }}">
+            {% endif %}
+            <h1>{{ snapshot.team_name }}</h1>
+        </div>
         <span class="meta">Current status</span>
     </header>
 
@@ -44,10 +52,28 @@
         {% endif %}
         {% for incident in snapshot.incidents %}
         <article class="incident">
-            <h3>{{ incident.title }}</h3>
+            <h3><a href="/{{ snapshot.slug }}/incidents/{{ incident.id }}">{{ incident.title }}</a></h3>
             <p class="meta">{{ incident.status }} · {{ incident.impact }} impact · started {{ incident.started_at }}</p>
         </article>
         {% endfor %}
+
+        <h2>Past incidents</h2>
+        {% if snapshot.history|length == 0 %}
+        <p class="meta">No resolved incidents yet.</p>
+        {% endif %}
+        {% for incident in snapshot.history %}
+        <article class="incident">
+            <h3><a href="/{{ snapshot.slug }}/incidents/{{ incident.id }}">{{ incident.title }}</a></h3>
+            <p class="meta">{{ incident.status }} · {{ incident.impact }} impact · resolved {{ incident.resolved_at }}</p>
+        </article>
+        {% endfor %}
     </main>
+
+    <footer>
+        {% if snapshot.support_url %}
+        <p class="meta">Need help? <a href="{{ snapshot.support_url }}">Contact support</a>.</p>
+        {% endif %}
+        <p class="meta"><a href="/{{ snapshot.slug }}/feed">Atom feed</a></p>
+    </footer>
 </body>
 </html>

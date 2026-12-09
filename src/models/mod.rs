@@ -1,3 +1,4 @@
+mod audit_event;
 mod delivery;
 mod incident;
 mod incident_update;
@@ -8,6 +9,7 @@ mod subscription;
 mod team;
 mod user;
 
+pub use audit_event::AuditEvent;
 pub use delivery::{Delivery, DeliveryFactory, DeliveryStatus};
 pub use incident::{Impact, Incident, IncidentFactory, IncidentPolicy, IncidentStatus};
 pub use incident_update::IncidentUpdate;

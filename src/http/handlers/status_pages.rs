@@ -1,16 +1,22 @@
 use laravel::cache;
 use laravel::prelude::*;
 use laravel::time::Timestamp;
+use laravel::view::View;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Impact, Incident, IncidentStatus, Service, ServiceStatus, Team};
+use crate::models::{Impact, Incident, IncidentStatus, IncidentUpdate, Service, ServiceStatus, Team};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct StatusPageSnapshot {
+    pub slug: String,
     pub team_name: String,
+    pub accent_color: String,
+    pub logo_url: Option<String>,
+    pub support_url: Option<String>,
     pub version: String,
     pub services: Vec<StatusPageService>,
     pub incidents: Vec<StatusPageIncident>,
+    pub history: Vec<StatusPageIncident>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -27,19 +33,26 @@ pub struct StatusPageIncident {
     pub status: IncidentStatus,
     pub impact: Impact,
     pub started_at: Timestamp,
+    pub resolved_at: Option<Timestamp>,
     pub updated_at: Timestamp,
 }
 
+impl StatusPageIncident {
+    fn from_incident(incident: Incident) -> Self {
+        Self {
+            id: incident.id,
+            title: incident.title,
+            status: incident.status,
+            impact: incident.impact,
+            started_at: incident.started_at,
+            resolved_at: incident.resolved_at,
+            updated_at: incident.updated_at,
+        }
+    }
+}
+
 pub async fn show(team: Team, request: Request) -> laravel::Result<Response> {
-    let team_id = team.id;
-    let team_name = team.name.clone();
-
-    let cache_key = format!("status-page:{team_id}");
-    let snapshot: StatusPageSnapshot = cache::remember(&cache_key, 10.seconds(), async move || {
-        build_snapshot(team_id, team_name).await
-    })
-    .await?;
-
+    let snapshot = snapshot(&team).await?;
     let etag = format!("\"{}\"", snapshot.version);
 
     if request.header("if-none-match").is_some_and(|value| value == etag) {
@@ -58,7 +71,58 @@ pub async fn show(team: Team, request: Request) -> laravel::Result<Response> {
         .into_response())
 }
 
-async fn build_snapshot(team_id: i64, team_name: String) -> laravel::Result<StatusPageSnapshot> {
+pub async fn incident(team: Team, incident: Incident) -> laravel::Result<Response> {
+    if incident.team_id != team.id {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    }
+
+    let updates = IncidentUpdate::query()
+        .filter(IncidentUpdate::incident_id.eq(incident.id))
+        .filter(IncidentUpdate::is_internal.eq(false))
+        .order_by(IncidentUpdate::published_at.asc())
+        .get()
+        .await?;
+
+    Ok(view(
+        "incident",
+        data! {
+            slug => team.slug,
+            team_name => team.name,
+            accent_color => team.accent_color,
+            logo_url => team.logo_url,
+            support_url => team.support_url,
+            incident,
+            updates,
+        },
+    )
+    .with_header("cache-control", "no-store")
+    .into_response())
+}
+
+pub async fn feed(team: Team) -> laravel::Result<View> {
+    let snapshot = snapshot(&team).await?;
+
+    Ok(view("status_feed", data! { snapshot }).with_header("content-type", "application/atom+xml; charset=utf-8"))
+}
+
+async fn snapshot(team: &Team) -> laravel::Result<StatusPageSnapshot> {
+    let cache_key = format!("status-page:{}", team.id);
+    let team_id = team.id;
+
+    let snapshot: StatusPageSnapshot =
+        cache::remember(&cache_key, 10.seconds(), async move || build_snapshot(team_id).await).await?;
+
+    Ok(StatusPageSnapshot {
+        slug: team.slug.clone(),
+        team_name: team.name.clone(),
+        accent_color: team.accent_color.clone(),
+        logo_url: team.logo_url.clone(),
+        support_url: team.support_url.clone(),
+        ..snapshot
+    })
+}
+
+async fn build_snapshot(team_id: i64) -> laravel::Result<StatusPageSnapshot> {
     let services: Vec<StatusPageService> = Service::query()
         .filter(Service::team_id.eq(team_id))
         .order_by(Service::position.asc())
@@ -80,28 +144,38 @@ async fn build_snapshot(team_id: i64, team_name: String) -> laravel::Result<Stat
         .get()
         .await?
         .into_iter()
-        .map(|incident| StatusPageIncident {
-            id: incident.id,
-            title: incident.title,
-            status: incident.status,
-            impact: incident.impact,
-            started_at: incident.started_at,
-            updated_at: incident.updated_at,
-        })
+        .map(StatusPageIncident::from_incident)
+        .collect();
+
+    let history: Vec<StatusPageIncident> = Incident::query()
+        .filter(Incident::team_id.eq(team_id))
+        .filter(Incident::resolved_at.is_not_null())
+        .order_by(Incident::resolved_at.desc())
+        .limit(20)
+        .get()
+        .await?
+        .into_iter()
+        .map(StatusPageIncident::from_incident)
         .collect();
 
     let version = services
         .iter()
         .map(|service| service.updated_at)
         .chain(incidents.iter().map(|incident| incident.updated_at))
+        .chain(history.iter().map(|incident| incident.updated_at))
         .max()
         .map(|updated_at| format!("{updated_at:?}"))
         .unwrap_or_else(|| team_id.to_string());
 
     Ok(StatusPageSnapshot {
-        team_name,
+        slug: String::new(),
+        team_name: String::new(),
+        accent_color: "#2563eb".to_owned(),
+        logo_url: None,
+        support_url: None,
         version,
         services,
         incidents,
+        history,
     })
 }

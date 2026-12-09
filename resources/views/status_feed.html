@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+    <title>{{ snapshot.team_name }} incidents</title>
+    <id>urn:siren:team:{{ snapshot.slug }}</id>
+    <updated>{{ snapshot.version }}</updated>
+    <link rel="self" href="/{{ snapshot.slug }}/feed"/>
+    {% for incident in snapshot.incidents %}
+    <entry>
+        <id>urn:siren:incident:{{ incident.id }}</id>
+        <title>{{ incident.title }}</title>
+        <updated>{{ incident.updated_at }}</updated>
+        <link href="/{{ snapshot.slug }}/incidents/{{ incident.id }}"/>
+        <summary>{{ incident.status }} · {{ incident.impact }} impact · started {{ incident.started_at }}</summary>
+    </entry>
+    {% endfor %}
+    {% for incident in snapshot.history %}
+    <entry>
+        <id>urn:siren:incident:{{ incident.id }}</id>
+        <title>{{ incident.title }}</title>
+        <updated>{{ incident.updated_at }}</updated>
+        <link href="/{{ snapshot.slug }}/incidents/{{ incident.id }}"/>
+        <summary>{{ incident.status }} · {{ incident.impact }} impact · resolved {{ incident.resolved_at }}</summary>
+    </entry>
+    {% endfor %}
+</feed>

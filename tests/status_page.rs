@@ -29,7 +29,8 @@ async fn the_public_page_lists_services_and_active_incidents(app: Application) -
         .assert_ok()
         .assert_see("Public API")
         .assert_see("Elevated database latency")
-        .assert_dont_see("Resolved maintenance window");
+        .assert_see("Past incidents")
+        .assert_see("Resolved maintenance window");
 
     let response = app.get(format!("/{}", team.slug)).await;
     response.assert_ok();

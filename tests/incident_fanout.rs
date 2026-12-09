@@ -102,7 +102,7 @@ async fn an_invalid_status_transition_is_rejected(_app: Application) -> laravel:
 }
 
 #[laravel::test]
-async fn a_resolved_incident_stops_appearing_on_the_public_page(app: Application) -> laravel::Result<()> {
+async fn a_resolved_incident_moves_to_public_history(app: Application) -> laravel::Result<()> {
     let team = Team::factory().create().await?;
     let incident = Incident::factory()
         .for_team(team.id)
@@ -122,7 +122,9 @@ async fn a_resolved_incident_stops_appearing_on_the_public_page(app: Application
     app.get(format!("/{}", team.slug))
         .await
         .assert_ok()
-        .assert_dont_see("Cache stampede");
+        .assert_see("All systems operational.")
+        .assert_see("Past incidents")
+        .assert_see("Cache stampede");
 
     Ok(())
 }

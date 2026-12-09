@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ incident.title }} · {{ team_name }} status</title>
+    <style>
+        :root { color-scheme: light dark; --accent: {{ accent_color }}; }
+        body { font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; max-width: 46rem; margin: 4rem auto; padding: 0 1.25rem; line-height: 1.55; }
+        header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-bottom: 2px solid var(--accent); padding-bottom: 1rem; }
+        header img { max-height: 2.5rem; }
+        a { color: var(--accent); }
+        .meta { color: #666; font-size: .85rem; }
+        .update { border-left: 3px solid var(--accent); padding-left: 1rem; margin: 1.25rem 0; }
+        .update h3 { margin: 0 0 .25rem; font-size: 1rem; }
+    </style>
+</head>
+<body>
+    <header>
+        <div>
+            {% if logo_url %}
+            <img src="{{ logo_url }}" alt="{{ team_name }}">
+            {% endif %}
+            <h1>{{ team_name }}</h1>
+        </div>
+        <a href="/{{ slug }}">All status</a>
+    </header>
+
+    <main>
+        <h2>{{ incident.title }}</h2>
+        <p class="meta">
+            {{ incident.status }} · {{ incident.impact }} impact · started {{ incident.started_at }}
+            {% if incident.resolved_at %} · resolved {{ incident.resolved_at }}{% endif %}
+        </p>
+
+        {% if incident.summary %}
+        <p>{{ incident.summary }}</p>
+        {% endif %}
+
+        <h2>Updates</h2>
+        {% if updates|length == 0 %}
+        <p class="meta">No public updates yet.</p>
+        {% endif %}
+        {% for update in updates %}
+        <article class="update">
+            <h3>{{ update.status }}</h3>
+            <p>{{ update.body }}</p>
+            <p class="meta">{{ update.published_at }}</p>
+        </article>
+        {% endfor %}
+    </main>
+
+    <footer>
+        {% if support_url %}
+        <p class="meta">Need help? <a href="{{ support_url }}">Contact support</a>.</p>
+        {% endif %}
+    </footer>
+</body>
+</html>

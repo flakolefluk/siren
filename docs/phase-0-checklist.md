@@ -32,7 +32,12 @@ This checklist turns [`phase-0-spike.md`](phase-0-spike.md) into concrete, runna
 - [x] Public status page at `/{team-slug}` using a Jinja view
 - [x] Public page snapshot cached for 10 seconds with invalidation on incident changes
 - [x] Public page sends `Cache-Control: public, max-age=10, s-maxage=10, stale-while-revalidate=60` and an `ETag` with `304` revalidation
-- [x] Public page lists services and only unresolved incidents
+- [x] Public page lists services, active incidents, and recent resolved history
+- [x] Branding: accent color, logo URL, and support URL on the public page
+- [x] Public incident detail page with a public-only update timeline
+- [x] Atom feed of active and past incidents
+- [x] Internal notes excluded from public page, detail, and feed
+- [x] Append-only audit events for incident declaration and updates
 - [x] Console commands: `incidents:declare`, `incidents:update`
 - [x] Durable fan-out workflow (`incidents.update-fanout`)
 - [x] Durable incident lifecycle workflow (`incidents.lifecycle`) with 30-minute and 24-hour sleeps

@@ -1,0 +1,89 @@
+# Siren MVP Checklist
+
+Derived from `docs/project-plan.md` §3.1. This is the live build tracker for the design-partner beta scope.
+
+Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
+
+## Tenancy and identity
+
+- [x] Teams and memberships
+- [x] Roles: owner, admin, responder, viewer
+- [x] Session auth (email/password) with login rate limiting
+- [~] Email verification and password reset
+- [ ] GitHub / Google social login
+- [x] API tokens
+- [~] Tenant context propagated into jobs and workflows
+
+## Services and status pages
+
+- [x] Services with ordering
+- [ ] Service groups
+- [x] One status page per team at `/{team-slug}`
+- [x] Branding: name, logo URL, accent color, support URL
+- [x] Public incident history
+- [x] Atom feed
+
+## Incidents
+
+- [x] Declare incident with title, impact, and initial state
+- [x] Status lifecycle: investigating → identified → monitoring → resolved
+- [x] Updates with publish/notify toggle
+- [ ] Affected services per incident
+- [x] Resolve incident
+- [~] Timeline view with audit entries
+- [x] Internal notes excluded from public views
+
+## Subscribers
+
+- [~] Email subscription (records, no double opt-in flow)
+- [ ] Double opt-in and signed unsubscribe
+- [ ] Per-service subscriptions
+- [~] Email delivery through Resend (log mailer, provider-ready)
+- [ ] SMS through Telnyx behind a feature flag
+- [~] Delivery log (data exists, no UI)
+
+## Workflows
+
+- [x] Incident lifecycle workflow (nudges, postmortem reminder/approval)
+- [x] Subscriber fan-out workflow
+- [ ] Subscriber verification workflow
+
+## Realtime
+
+- [x] Public status page broadcast over Reverb
+- [x] Private team channel with membership authorization
+- [ ] Inertia live props for the responder console
+- [~] SSE comparison/fallback
+
+## Search and memory
+
+- [x] Keyword search
+- [x] Hybrid/semantic search behind a flag
+- [ ] Similar incidents panel
+
+## Postmortems
+
+- [~] Draft/review/publish state and approval workflow
+- [ ] Markdown editor with sanitization
+- [ ] Attachments via S3-compatible storage
+
+## Audit
+
+- [x] Append-only incident audit events
+- [ ] Audit coverage for membership/status page/postmortem changes
+- [ ] CSV export and retention policy
+
+## Feature flags
+
+- [ ] `ai_incident_summary`
+- [ ] `hybrid_search`
+- [ ] `sms_notifications`
+- [ ] `new_status_page`
+- [ ] `custom_domains`
+
+## Operations
+
+- [x] Health check at `/up`
+- [ ] Structured logs, request IDs, OpenTelemetry traces, Sentry
+- [ ] Queue dashboard or failed-job CLI
+- [ ] Backup/restore runbook

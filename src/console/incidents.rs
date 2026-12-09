@@ -40,6 +40,12 @@ pub async fn update(
     status: String,
     /// The public update body.
     body: String,
+    /// Record the update as an internal note that never appears publicly.
+    #[arg(long, default_value = "false")]
+    internal: bool,
+    /// Skip notifying subscribers about this update.
+    #[arg(long, default_value = "false")]
+    no_notify: bool,
     console: &mut Console,
 ) -> laravel::Result<()> {
     let incident = Incident::find_or_fail(incident_id).await?;
@@ -52,7 +58,17 @@ pub async fn update(
         value => return Err(laravel::Error::msg(format!("unknown status `{value}`"))),
     };
 
-    let update = actions::incidents::publish_update(incident, status, body).await?;
+    let update = actions::incidents::publish_update_with(
+        incident,
+        status,
+        body,
+        actions::incidents::PublishOptions {
+            is_internal: internal,
+            notify_subscribers: !no_notify,
+            actor_id: None,
+        },
+    )
+    .await?;
 
     console.success(format!("Published update #{}", update.id));
 
