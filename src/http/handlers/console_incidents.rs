@@ -4,6 +4,7 @@ use laravel::prelude::*;
 
 use super::console::current_team;
 use crate::actions;
+use crate::events::IncidentUpdated;
 use crate::models::{
     AuditEvent, Delivery, Impact, Incident, IncidentPolicy, IncidentService, IncidentStatus, IncidentUpdate,
     Postmortem, Service, ServiceStatus, User,
@@ -156,11 +157,21 @@ pub async fn show(user: Authenticated<User>, incident: Incident) -> laravel::Res
     .map(IncidentStatus::as_str)
     .collect();
 
+    let live_event = IncidentUpdated {
+        team_id: incident.team_id,
+        incident_id: incident.id,
+        title: incident.title.clone(),
+        status: incident.status,
+        impact: incident.impact,
+    };
+    let incident_id = incident.id;
+
     Ok(inertia::render(
         "Incidents/Show",
         props! {
             team,
-            incident,
+            incident => inertia::lazy(async move || Incident::find_or_fail(incident_id).await)
+                .live(inertia::on(&live_event)?),
             updates,
             audit_events,
             deliveries,

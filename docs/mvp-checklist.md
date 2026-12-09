@@ -55,7 +55,7 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 
 - [x] Public status page broadcast over Reverb
 - [x] Private team channel with membership authorization
-- [ ] Inertia live props for the responder console
+- [x] Inertia live props for the responder incident page
 - [~] SSE comparison/fallback
 
 ## Search and memory
