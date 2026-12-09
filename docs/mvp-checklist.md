@@ -69,7 +69,7 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 
 - [x] Draft/review/publish state and approval workflow
 - [x] Markdown editor with HTML escaping and sanitization
-- [ ] Attachments via S3-compatible storage
+- [x] Attachments via local or S3-compatible storage
 
 ## Audit
 

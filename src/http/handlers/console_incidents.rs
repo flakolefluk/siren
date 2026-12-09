@@ -7,7 +7,7 @@ use crate::actions;
 use crate::events::IncidentUpdated;
 use crate::models::{
     AuditEvent, Delivery, Impact, Incident, IncidentPolicy, IncidentService, IncidentStatus, IncidentUpdate,
-    Postmortem, Service, ServiceStatus, User,
+    Postmortem, PostmortemAttachment, Service, ServiceStatus, User,
 };
 
 #[derive(serde::Serialize)]
@@ -138,6 +138,17 @@ pub async fn show(user: Authenticated<User>, incident: Incident) -> laravel::Res
         .first()
         .await?;
 
+    let attachments = match postmortem.as_ref() {
+        Some(postmortem) => {
+            PostmortemAttachment::query()
+                .filter(PostmortemAttachment::postmortem_id.eq(postmortem.id))
+                .order_by(PostmortemAttachment::id.asc())
+                .get()
+                .await?
+        }
+        None => Vec::new(),
+    };
+
     let similar = Incident::search(incident.title.as_str())
         .filter(Incident::team_id.eq(team.id))
         .filter(Incident::id.ne(incident.id))
@@ -178,6 +189,7 @@ pub async fn show(user: Authenticated<User>, incident: Incident) -> laravel::Res
             services,
             affected_services,
             postmortem,
+            attachments,
             similar,
             statuses,
             can_update => membership.role.can_update_incidents(),

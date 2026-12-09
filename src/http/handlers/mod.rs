@@ -13,6 +13,7 @@ pub mod incident_services;
 pub mod incident_updates;
 pub mod incidents;
 pub mod passwords;
+pub mod postmortem_attachments;
 pub mod postmortems;
 pub mod registration;
 pub mod status_pages;

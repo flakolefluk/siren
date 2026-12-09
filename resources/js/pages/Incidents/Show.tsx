@@ -65,6 +65,14 @@ interface Postmortem {
     published_at: string | null;
 }
 
+interface Attachment {
+    id: number;
+    name: string;
+    size: number;
+    content_type: string | null;
+    created_at: string;
+}
+
 interface Props {
     team: Team;
     incident: Incident;
@@ -74,6 +82,7 @@ interface Props {
     services: Service[];
     affected_services: AffectedService[];
     postmortem: Postmortem | null;
+    attachments: Attachment[];
     similar: Incident[];
     statuses: string[];
     can_update: boolean;
@@ -88,6 +97,7 @@ export default function Show({
     services,
     affected_services,
     postmortem,
+    attachments,
     similar,
     statuses,
     can_update,
@@ -384,6 +394,76 @@ export default function Show({
                             className="mt-4 rounded border border-zinc-800 bg-zinc-900 p-4 text-zinc-200"
                             dangerouslySetInnerHTML={{ __html: postmortem.html }}
                         />
+                    )}
+
+                    {postmortem && (
+                        <div className="mt-6">
+                            <h3 className="text-sm font-semibold uppercase tracking-wide text-zinc-400">Attachments</h3>
+                            {attachments.length === 0 ? (
+                                <p className="mt-2 text-sm text-zinc-500">No attachments yet.</p>
+                            ) : (
+                                <ul className="mt-2 space-y-2 text-sm">
+                                    {attachments.map((attachment) => (
+                                        <li
+                                            key={attachment.id}
+                                            className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-2"
+                                        >
+                                            <a
+                                                href={`/app/attachments/${attachment.id}`}
+                                                className="text-emerald-400 hover:text-emerald-300"
+                                            >
+                                                {attachment.name}
+                                            </a>
+                                            <span className="text-xs text-zinc-500">
+                                                {(attachment.size / 1024).toFixed(1)} KB
+                                                {can_update && (
+                                                    <Form
+                                                        action={`/app/attachments/${attachment.id}`}
+                                                        method="delete"
+                                                        className="ml-3 inline"
+                                                    >
+                                                        <button
+                                                            type="submit"
+                                                            className="text-red-400 hover:text-red-300"
+                                                        >
+                                                            Remove
+                                                        </button>
+                                                    </Form>
+                                                )}
+                                            </span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+
+                            {can_update && (
+                                <Form
+                                    action={`/app/incidents/${incident.id}/postmortem/attachments`}
+                                    method="post"
+                                    resetOnSuccess
+                                    className="mt-3 flex flex-wrap items-center gap-3"
+                                >
+                                    {({ errors, processing }) => (
+                                        <>
+                                            <input
+                                                type="file"
+                                                name="file"
+                                                required
+                                                className="text-sm text-zinc-300 file:mr-3 file:rounded file:border-0 file:bg-zinc-700 file:px-3 file:py-1.5 file:text-zinc-100"
+                                            />
+                                            <button
+                                                type="submit"
+                                                disabled={processing}
+                                                className="rounded bg-zinc-700 px-3 py-1.5 text-sm font-medium hover:bg-zinc-600 disabled:opacity-50"
+                                            >
+                                                Upload
+                                            </button>
+                                            {errors.file && <p className="text-sm text-red-400">{errors.file}</p>}
+                                        </>
+                                    )}
+                                </Form>
+                            )}
+                        </div>
                     )}
                 </section>
 
