@@ -21,5 +21,7 @@ pub async fn current_team(user: &User) -> laravel::Result<(Team, Membership)> {
         .await?
         .ok_or(NoTeam)?;
 
+    laravel::context::add("team_id", team.id);
+
     Ok((team, membership))
 }

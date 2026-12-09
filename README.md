@@ -4,7 +4,7 @@ A minimal Laravel Rust vertical slice for **Siren**, the status page and inciden
 
 This is a **spike**, not the production app. It exists to validate framework behavior, throughput, workflows, and developer velocity.
 
-Planning and Phase 0 material lives in [`docs/`](docs); framework documentation snapshots used during the assessment live in [`research/`](research).
+Planning and Phase 0 material lives in [`docs/`](docs); framework documentation snapshots used during the assessment live in [`research/`](research). Deployment, observability, and backup procedures are in [`docs/operations.md`](docs/operations.md).
 
 ## What works
 

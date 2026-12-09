@@ -76,6 +76,7 @@ impl StatusPageIncident {
 }
 
 pub async fn show(team: Team, request: Request) -> laravel::Result<Response> {
+    laravel::context::add("team_id", team.id);
     let snapshot = snapshot(&team).await?;
     let etag = format!("\"{}\"", snapshot.version);
 
@@ -98,6 +99,8 @@ pub async fn show(team: Team, request: Request) -> laravel::Result<Response> {
 }
 
 pub async fn incident(team: Team, incident: Incident) -> laravel::Result<Response> {
+    laravel::context::add("team_id", team.id);
+
     if incident.team_id != team.id {
         return Ok(StatusCode::NOT_FOUND.into_response());
     }
@@ -160,6 +163,7 @@ pub async fn incident(team: Team, incident: Incident) -> laravel::Result<Respons
 }
 
 pub async fn feed(team: Team) -> laravel::Result<View> {
+    laravel::context::add("team_id", team.id);
     let snapshot = snapshot(&team).await?;
 
     Ok(view("status_feed", data! { snapshot }).with_header("content-type", "application/atom+xml; charset=utf-8"))
@@ -172,6 +176,7 @@ pub struct EventsQuery {
 }
 
 pub async fn events(team: Team, Query(query): Query<EventsQuery>) -> EventStream {
+    laravel::context::add("team_id", team.id);
     let team_id = team.id;
     let once = query.once.is_some();
 

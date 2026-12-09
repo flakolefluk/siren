@@ -19,6 +19,7 @@ pub struct Subscribe {
 }
 
 pub async fn store(team: Team, Valid(input): Valid<Subscribe>) -> laravel::Result<Redirect> {
+    laravel::context::add("team_id", team.id);
     let service_id = input.service_id.as_deref().and_then(|value| value.parse::<i64>().ok());
 
     if let Some(service_id) = service_id {
@@ -113,6 +114,8 @@ pub struct SubscribeSms {
 }
 
 pub async fn store_sms(team: Team, Valid(input): Valid<SubscribeSms>) -> laravel::Result<Redirect> {
+    laravel::context::add("team_id", team.id);
+
     if !feature::active(features::sms_notifications).await? {
         return Ok(Redirect::to(format!("/{}", team.slug)).with("status", "SMS updates are not enabled."));
     }

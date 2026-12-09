@@ -15,7 +15,7 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 - [ ] GitHub / Google social login
 - [x] API tokens
 - [x] JSON API for incidents and services (list, declare, update)
-- [~] Tenant context propagated into jobs and workflows
+- [x] Tenant context propagated into logs, jobs, and workflows
 
 ## Services and status pages
 
@@ -88,6 +88,7 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 ## Operations
 
 - [x] Health check at `/up`
-- [ ] Structured logs, request IDs, OpenTelemetry traces, Sentry
+- [x] Structured JSON logs with request/job/workflow correlation
+- [~] OpenTelemetry traces and Sentry errors (provider-gated; documented in docs/operations.md)
 - [x] Failed-job CLI (`queue:failed/retry/forget/flush`)
-- [ ] Backup/restore runbook
+- [x] Backup/restore runbook
