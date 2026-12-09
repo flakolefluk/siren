@@ -13,6 +13,7 @@
         h1 { margin: 0; font-size: 1.6rem; }
         a { color: var(--accent); }
         h2 { margin: 2rem 0 .25rem; font-size: 1.1rem; }
+        h3 { margin: 1rem 0 .25rem; font-size: .95rem; color: #555; }
         ul { list-style: none; padding: 0; }
         li { display: flex; justify-content: space-between; gap: 1rem; padding: .65rem 0; border-bottom: 1px solid #8882; }
         .status { font-variant: small-caps; font-weight: 600; }
@@ -46,14 +47,28 @@
         <p class="notice">{{ session("status") }}</p>
         {% endif %}
         <h2>Services</h2>
+        {% for group in snapshot.groups %}
+        <h3>{{ group.name }}</h3>
         <ul>
-            {% for service in snapshot.services %}
+            {% for service in group.services %}
             <li>
                 <span>{{ service.name }}</span>
                 <span class="status status-{{ service.status }}">{{ service.status }}</span>
             </li>
             {% endfor %}
         </ul>
+        {% endfor %}
+        {% if snapshot.ungrouped|length > 0 %}
+        <h3>Other</h3>
+        <ul>
+            {% for service in snapshot.ungrouped %}
+            <li>
+                <span>{{ service.name }}</span>
+                <span class="status status-{{ service.status }}">{{ service.status }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
 
         <h2>Active incidents</h2>
         {% if snapshot.incidents|length == 0 %}

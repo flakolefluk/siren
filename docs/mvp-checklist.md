@@ -18,7 +18,7 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 ## Services and status pages
 
 - [x] Service CRUD with status and ordering
-- [ ] Service groups
+- [x] Service groups
 - [x] One status page per team at `/{team-slug}`
 - [x] Branding: name, logo URL, accent color, support URL
 - [x] Public incident history

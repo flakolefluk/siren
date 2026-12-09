@@ -61,6 +61,16 @@ export default function Create({ team }: Props) {
                                 />
                             </label>
 
+                            <label className="block">
+                                <span className="text-sm text-zinc-300">Group (optional)</span>
+                                <input
+                                    name="group_name"
+                                    type="text"
+                                    placeholder="Core platform"
+                                    className="mt-1 w-full rounded border border-zinc-700 bg-zinc-900 px-3 py-2"
+                                />
+                            </label>
+
                             <button
                                 type="submit"
                                 disabled={processing}

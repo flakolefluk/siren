@@ -53,6 +53,31 @@ async fn owners_can_create_and_update_services(app: Application) -> laravel::Res
 }
 
 #[laravel::test]
+async fn services_can_be_grouped_on_the_public_page(app: Application) -> laravel::Result<()> {
+    let team = Team::factory().create().await?;
+    let user = member(team.id, Role::Owner).await?;
+
+    app.post("/app/services")
+        .acting_as(&user)
+        .form([
+            ("name", "Primary database"),
+            ("status", "operational"),
+            ("position", "0"),
+            ("group_name", "Core platform"),
+        ])
+        .await
+        .assert_redirect();
+
+    app.get(format!("/{}", team.slug))
+        .await
+        .assert_ok()
+        .assert_see("Core platform")
+        .assert_see("Primary database");
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn owners_can_delete_services(app: Application) -> laravel::Result<()> {
     let team = Team::factory().create().await?;
     let user = member(team.id, Role::Owner).await?;

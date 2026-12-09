@@ -14,6 +14,8 @@ pub struct ServiceForm {
     pub status: ServiceStatus,
     #[serde(default)]
     pub position: Option<i64>,
+    #[serde(default)]
+    pub group_name: Option<String>,
 }
 
 pub async fn index(user: Authenticated<User>) -> laravel::Result<Page> {
@@ -52,6 +54,7 @@ pub async fn store(user: Authenticated<User>, Valid(input): Valid<ServiceForm>) 
         name: input.name,
         status: input.status,
         position: input.position.unwrap_or(0),
+        group_name: clean(input.group_name),
     })
     .await?;
 
@@ -87,6 +90,7 @@ pub async fn update(
         name: input.name,
         status: input.status,
         position: input.position.unwrap_or(service.position),
+        group_name: clean(input.group_name),
     })
     .await?;
 
@@ -123,4 +127,8 @@ pub async fn destroy(user: Authenticated<User>, service: Service) -> laravel::Re
     .await?;
 
     Ok(Redirect::to("/app/services"))
+}
+
+fn clean(value: Option<String>) -> Option<String> {
+    value.filter(|value| !value.trim().is_empty())
 }

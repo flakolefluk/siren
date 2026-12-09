@@ -34,6 +34,7 @@ pub async fn database() -> laravel::Result<()> {
                 name: name.to_owned(),
                 status: ServiceStatus::Operational,
                 position: position as i64,
+                group_name: None::<String>,
             })
             .await?;
         }

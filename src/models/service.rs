@@ -22,6 +22,7 @@ pub struct Service {
     pub name: String,
     pub status: ServiceStatus,
     pub position: i64,
+    pub group_name: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -64,6 +65,7 @@ impl ServiceFactory {
             name: fake.word(),
             status: ServiceStatus::Operational,
             position: 0,
+            group_name: None::<String>,
         })
     }
 

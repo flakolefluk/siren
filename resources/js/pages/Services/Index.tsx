@@ -11,6 +11,7 @@ interface Service {
     name: string;
     status: string;
     position: number;
+    group_name: string | null;
 }
 
 interface Props {
@@ -64,7 +65,10 @@ export default function Index({ team, services, can_update }: Props) {
                                             {service.status}
                                         </span>
                                     </p>
-                                    <p className="text-xs text-zinc-500">Position {service.position}</p>
+                                    <p className="text-xs text-zinc-500">
+                                        Position {service.position}
+                                        {service.group_name && ` · ${service.group_name}`}
+                                    </p>
                                 </div>
                                 {can_update && (
                                     <div className="flex items-center gap-4 text-sm">

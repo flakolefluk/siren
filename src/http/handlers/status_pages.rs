@@ -18,6 +18,8 @@ pub struct StatusPageSnapshot {
     pub support_url: Option<String>,
     pub version: String,
     pub services: Vec<StatusPageService>,
+    pub groups: Vec<StatusPageServiceGroup>,
+    pub ungrouped: Vec<StatusPageService>,
     pub incidents: Vec<StatusPageIncident>,
     pub history: Vec<StatusPageIncident>,
 }
@@ -27,7 +29,14 @@ pub struct StatusPageService {
     pub id: i64,
     pub name: String,
     pub status: ServiceStatus,
+    pub group_name: Option<String>,
     pub updated_at: Timestamp,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct StatusPageServiceGroup {
+    pub name: String,
+    pub services: Vec<StatusPageService>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -178,6 +187,7 @@ async fn build_snapshot(team_id: i64) -> laravel::Result<StatusPageSnapshot> {
             id: service.id,
             name: service.name,
             status: service.status,
+            group_name: service.group_name,
             updated_at: service.updated_at,
         })
         .collect();
@@ -203,6 +213,25 @@ async fn build_snapshot(team_id: i64) -> laravel::Result<StatusPageSnapshot> {
         .map(StatusPageIncident::from_incident)
         .collect();
 
+    let mut groups: Vec<StatusPageServiceGroup> = Vec::new();
+    let mut ungrouped: Vec<StatusPageService> = Vec::new();
+
+    for service in &services {
+        match &service.group_name {
+            Some(name) => {
+                if let Some(group) = groups.iter_mut().find(|group| &group.name == name) {
+                    group.services.push(service.clone());
+                } else {
+                    groups.push(StatusPageServiceGroup {
+                        name: name.clone(),
+                        services: vec![service.clone()],
+                    });
+                }
+            }
+            None => ungrouped.push(service.clone()),
+        }
+    }
+
     let version = services
         .iter()
         .map(|service| service.updated_at)
@@ -220,6 +249,8 @@ async fn build_snapshot(team_id: i64) -> laravel::Result<StatusPageSnapshot> {
         support_url: None,
         version,
         services,
+        groups,
+        ungrouped,
         incidents,
         history,
     })

@@ -11,6 +11,7 @@ interface Service {
     name: string;
     status: string;
     position: number;
+    group_name: string | null;
 }
 
 interface Props {
@@ -66,6 +67,16 @@ export default function Edit({ team, service }: Props) {
                                     name="position"
                                     type="number"
                                     defaultValue={service.position}
+                                    className="mt-1 w-full rounded border border-zinc-700 bg-zinc-900 px-3 py-2"
+                                />
+                            </label>
+
+                            <label className="block">
+                                <span className="text-sm text-zinc-300">Group (optional)</span>
+                                <input
+                                    name="group_name"
+                                    type="text"
+                                    defaultValue={service.group_name ?? ''}
                                     className="mt-1 w-full rounded border border-zinc-700 bg-zinc-900 px-3 py-2"
                                 />
                             </label>
