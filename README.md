@@ -156,6 +156,6 @@ npm run check
 - Deliveries are created one-by-one; bulk insert is required for 10k fan-out.
 - Email uses the `log` mailer; configure Resend for real delivery.
 - No auth/policies yet; tenant scoping is enforced in queries.
-- `laravel-rust 0.2.0` is beta.
+- `laravel-rust 0.4.0` is beta.
 
 See [`docs/phase-0-checklist.md`](docs/phase-0-checklist.md) for what remains.

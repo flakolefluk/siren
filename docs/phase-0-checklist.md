@@ -1,7 +1,7 @@
 # Phase 0 — Executable Checklist
 
 > **Spike location:** [repository root](../)
-> **Framework:** `laravel-rust 0.2.0`
+> **Framework:** `laravel-rust 0.4.0`
 > **Toolchain:** Rust 1.100.1, Laravel CLI 0.3.0, Node 26.12.1
 > **Status:** Vertical slice working; load/realtime/search/cloud/upgrade experiments remain
 
@@ -232,7 +232,7 @@ GET  /api/incidents/1 (other team token)    404
 | E5 | Realtime | **Done locally** | `reverb` feature + local server; public `status-page.{team_id}` and private `team.{team}.incidents` channels; broadcast test + real `ws` client received `IncidentUpdated`; **1,000 concurrent subscribers in 1.39s**, 0 failures, Reverb RSS 10 MB → 36 MB. Still need Inertia live props, reconnect-after-deploy, and SSE comparison |
 | E6 | Search | **Done locally** | pgvector + HNSW on `incidents.embedding`; keyword/semantic/hybrid over 10,000 incidents: **94.6 ms / 23.5 ms / 156.4 ms**; tenant-scoped filter test passes; import 10k in 53.47s. Uses a deterministic local bag-of-words embedder, so relevance quality is not validated yet |
 | E7 | Deploy/observe | **Not started** | Needs Laravel Cloud preview env, `/up`, OTLP, scale-to-zero |
-| E8 | Upgrade cost | **Done** | Upgraded `0.1.4` → `0.2.0`: one API change (`migrations!`), all tests and CI green |
+| E8 | Upgrade cost | **Done** | Upgraded `0.1.4` → `0.2.0` (`migrations!`) and `0.2.0` → `0.4.0` (`Transaction`, `RequestGuard` `&mut Request`); all 93 tests and clippy green |
 | E9 | Tenant isolation | **Done locally** | Memberships + session login + async `IncidentPolicy`; bearer-token API guard; tests cover owner update, viewer 403, cross-tenant 404, guest redirect, valid login, invalid credentials, login 429, API 401/200/404. Email verification and password reset flows are built |
 | E10 | Agent delivery | **Partial** | The slice was built with the installed skills; measure a fresh agent PR next |
 

@@ -63,7 +63,7 @@ What is still open: Cloud deploy/benchmark, SQS/Cloud fan-out, real embedding re
 
 ## Status
 
-- Framework: Laravel Rust `0.2.0` (beta, released 2026-12-01)
+- Framework: Laravel Rust `0.4.0` (beta)
 - Decision: **Conditional Go** for the Siren pilot
 - Phase 0 report: [`phase-0-report.md`](phase-0-report.md)
 - Next action: close the Cloud/SQS/Resend/real-embedder gates before the design-partner beta
