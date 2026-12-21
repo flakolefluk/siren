@@ -18,15 +18,24 @@ pub struct Subscribe {
     pub service_id: Option<String>,
 }
 
+/// Subscribe to the default team's status page at `/subscribe`.
+pub async fn store_home(Valid(input): Valid<Subscribe>) -> laravel::Result<Response> {
+    match crate::http::handlers::status_pages::default_team().await? {
+        Some(team) => Ok(store(team, Valid(input)).await?.into_response()),
+        None => Ok((StatusCode::NOT_FOUND, "No status page configured").into_response()),
+    }
+}
+
 pub async fn store(team: Team, Valid(input): Valid<Subscribe>) -> laravel::Result<Redirect> {
     laravel::context::add("team_id", team.id);
+    let home = crate::http::handlers::status_pages::team_path(&team).await?;
     let service_id = input.service_id.as_deref().and_then(|value| value.parse::<i64>().ok());
 
     if let Some(service_id) = service_id {
         let service = Service::find_or_fail(service_id).await?;
 
         if service.team_id != team.id {
-            return Ok(Redirect::to(format!("/{}", team.slug)).with("status", "Unknown service."));
+            return Ok(Redirect::to(home.clone()).with("status", "Unknown service."));
         }
     }
 
@@ -61,7 +70,7 @@ pub async fn store(team: Team, Valid(input): Valid<Subscribe>) -> laravel::Resul
         .as_ref()
         .is_some_and(|subscription| subscription.verified_at.is_some())
     {
-        return Ok(Redirect::to(format!("/{}", team.slug)).with("status", "You are already subscribed."));
+        return Ok(Redirect::to(home.clone()).with("status", "You are already subscribed."));
     }
 
     let subscription = match existing {
@@ -80,7 +89,7 @@ pub async fn store(team: Team, Valid(input): Valid<Subscribe>) -> laravel::Resul
 
     let verify_url = url::temporary_signed_route(verify, 48.hours(), subscription.id)?;
     let Some(email) = subscriber.email.as_deref() else {
-        return Ok(Redirect::to(format!("/{}", team.slug)).with("status", "Missing email."));
+        return Ok(Redirect::to(home.clone()).with("status", "Missing email."));
     };
 
     mail::to(email)
@@ -101,7 +110,7 @@ pub async fn store(team: Team, Valid(input): Valid<Subscribe>) -> laravel::Resul
     .unique(format!("subscriber.{}.verify", subscription.id))
     .await?;
 
-    Ok(Redirect::to(format!("/{}", team.slug)).with("status", "Check your inbox to confirm your subscription."))
+    Ok(Redirect::to(home).with("status", "Check your inbox to confirm your subscription."))
 }
 
 #[laravel::input]
@@ -113,11 +122,20 @@ pub struct SubscribeSms {
     pub service_id: Option<String>,
 }
 
+/// Subscribe to SMS updates for the default team's status page at `/subscribe/sms`.
+pub async fn store_sms_home(Valid(input): Valid<SubscribeSms>) -> laravel::Result<Response> {
+    match crate::http::handlers::status_pages::default_team().await? {
+        Some(team) => Ok(store_sms(team, Valid(input)).await?.into_response()),
+        None => Ok((StatusCode::NOT_FOUND, "No status page configured").into_response()),
+    }
+}
+
 pub async fn store_sms(team: Team, Valid(input): Valid<SubscribeSms>) -> laravel::Result<Redirect> {
     laravel::context::add("team_id", team.id);
+    let home = crate::http::handlers::status_pages::team_path(&team).await?;
 
     if !feature::active(features::sms_notifications).await? {
-        return Ok(Redirect::to(format!("/{}", team.slug)).with("status", "SMS updates are not enabled."));
+        return Ok(Redirect::to(home.clone()).with("status", "SMS updates are not enabled."));
     }
 
     let service_id = input.service_id.as_deref().and_then(|value| value.parse::<i64>().ok());
@@ -126,7 +144,7 @@ pub async fn store_sms(team: Team, Valid(input): Valid<SubscribeSms>) -> laravel
         let service = Service::find_or_fail(service_id).await?;
 
         if service.team_id != team.id {
-            return Ok(Redirect::to(format!("/{}", team.slug)).with("status", "Unknown service."));
+            return Ok(Redirect::to(home.clone()).with("status", "Unknown service."));
         }
     }
 
@@ -170,11 +188,12 @@ pub async fn store_sms(team: Team, Valid(input): Valid<SubscribeSms>) -> laravel
         .await?;
     }
 
-    Ok(Redirect::to(format!("/{}", team.slug)).with("status", "Subscribed to SMS updates."))
+    Ok(Redirect::to(home).with("status", "Subscribed to SMS updates."))
 }
 
 pub async fn verify(mut subscription: Subscription) -> laravel::Result<Redirect> {
     let team = Team::find_or_fail(subscription.team_id).await?;
+    let home = crate::http::handlers::status_pages::team_path(&team).await?;
 
     if subscription.verified_at.is_none() {
         let verified_at = laravel::now();
@@ -194,11 +213,12 @@ pub async fn verify(mut subscription: Subscription) -> laravel::Result<Redirect>
         }
     }
 
-    Ok(Redirect::to(format!("/{}", team.slug)).with("status", "Subscription confirmed."))
+    Ok(Redirect::to(home).with("status", "Subscription confirmed."))
 }
 
 pub async fn unsubscribe(subscription: Subscription) -> laravel::Result<Redirect> {
     let team = Team::find_or_fail(subscription.team_id).await?;
+    let home = crate::http::handlers::status_pages::team_path(&team).await?;
     let subscriber_id = subscription.subscriber_id;
 
     Subscription::query()
@@ -218,5 +238,5 @@ pub async fn unsubscribe(subscription: Subscription) -> laravel::Result<Redirect
             .await?;
     }
 
-    Ok(Redirect::to(format!("/{}", team.slug)).with("status", "You have been unsubscribed."))
+    Ok(Redirect::to(home).with("status", "You have been unsubscribed."))
 }

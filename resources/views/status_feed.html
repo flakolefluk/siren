@@ -3,13 +3,13 @@
     <title>{{ snapshot.team_name }} incidents</title>
     <id>urn:siren:team:{{ snapshot.slug }}</id>
     <updated>{{ snapshot.version }}</updated>
-    <link rel="self" href="/{{ snapshot.slug }}/feed"/>
+    <link rel="self" href="{{ base_path }}/feed"/>
     {% for incident in snapshot.incidents %}
     <entry>
         <id>urn:siren:incident:{{ incident.id }}</id>
         <title>{{ incident.title }}</title>
         <updated>{{ incident.updated_at }}</updated>
-        <link href="/{{ snapshot.slug }}/incidents/{{ incident.id }}"/>
+        <link href="{{ base_path }}/incidents/{{ incident.id }}"/>
         <summary>{{ incident.status }} · {{ incident.impact }} impact · started {{ incident.started_at }}</summary>
     </entry>
     {% endfor %}
@@ -18,7 +18,7 @@
         <id>urn:siren:incident:{{ incident.id }}</id>
         <title>{{ incident.title }}</title>
         <updated>{{ incident.updated_at }}</updated>
-        <link href="/{{ snapshot.slug }}/incidents/{{ incident.id }}"/>
+        <link href="{{ base_path }}/incidents/{{ incident.id }}"/>
         <summary>{{ incident.status }} · {{ incident.impact }} impact · resolved {{ incident.resolved_at }}</summary>
     </entry>
     {% endfor %}

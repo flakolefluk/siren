@@ -5,11 +5,11 @@ use laravel::prelude::*;
 use crate::http::handlers::{
     audit_exports, auth, console_incident_updates, console_incidents, console_search, console_services,
     console_settings, email_verification, incident_services, incident_updates, incidents, passwords,
-    postmortem_attachments, postmortems, registration, social, status_pages, subscriptions, welcome,
+    postmortem_attachments, postmortems, registration, social, status_pages, subscriptions,
 };
 
 pub fn routes(route: &mut Router) {
-    route.get("/", welcome::show);
+    route.get("/", status_pages::home);
 
     route.get("/login", auth::show);
     route.post("/login", auth::login);
@@ -77,8 +77,8 @@ pub fn routes(route: &mut Router) {
     route.get("/app/api/incidents/{incident}", incidents::show);
     route.post("/app/api/incidents/{incident}/updates", incident_updates::store);
 
-    route.post("/{team}/subscribe", subscriptions::store);
-    route.post("/{team}/subscribe/sms", subscriptions::store_sms);
+    route.post("/subscribe", subscriptions::store_home);
+    route.post("/subscribe/sms", subscriptions::store_sms_home);
     route
         .get("/subscribe/verify/{subscription}", subscriptions::verify)
         .middleware(ValidateSignature);
@@ -86,6 +86,13 @@ pub fn routes(route: &mut Router) {
         .get("/subscribe/unsubscribe/{subscription}", subscriptions::unsubscribe)
         .middleware(ValidateSignature);
 
+    route.get("/feed", status_pages::home_feed);
+    route.get("/events", status_pages::home_events);
+    route.get("/incidents/{incident}", status_pages::home_incident);
+
+    // Explicit team-scoped status pages remain available for multi-team setups.
+    route.post("/{team}/subscribe", subscriptions::store);
+    route.post("/{team}/subscribe/sms", subscriptions::store_sms);
     route.get("/{team}/feed", status_pages::feed);
     route.get("/{team}/events", status_pages::events);
     route.get("/{team}/incidents/{incident}", status_pages::incident);
