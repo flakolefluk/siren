@@ -1,6 +1,6 @@
 # Siren MVP Checklist
 
-Derived from `docs/project-plan.md` §3.1. This is the live build tracker for the design-partner beta scope.
+Derived from `docs/project-plan.md` §3.1. This is the live build tracker for the design-partner beta scope. See [`docs/08-current-state.md`](08-current-state.md) for the handoff and next loop candidates.
 
 Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 
@@ -21,7 +21,7 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 
 - [x] Service CRUD with status and ordering
 - [x] Service groups
-- [x] One status page per team at `/{team-slug}`
+- [x] One status page per team at `/` for the default team and `/{team-slug}` for explicit teams
 - [x] Branding: name, logo URL, accent color, support URL
 - [x] Public incident history
 - [x] Atom feed

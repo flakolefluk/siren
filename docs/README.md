@@ -26,6 +26,11 @@ If Laravel Rust can carry Siren, it can carry most of our future product surface
 | [`phase-0-spike.md`](phase-0-spike.md) | The one-week validation spike with pass/fail gates |
 | [`phase-0-checklist.md`](phase-0-checklist.md) | Live execution checklist and the evidence collected so far |
 | [`phase-0-report.md`](phase-0-report.md) | Phase 0 Fit Report and the Conditional Go verdict |
+| [`mvp-checklist.md`](mvp-checklist.md) | Live MVP build tracker |
+| [`07-verification-log.md`](07-verification-log.md) | Per-loop verification record |
+| [`08-current-state.md`](08-current-state.md) | Current handoff, resume checklist, next loop candidates, gotchas |
+| [`09-session-performance.md`](09-session-performance.md) | Context budget and session hygiene for loops |
+| [`19-verification-index.md`](19-verification-index.md) | Loop-to-line index |
 
 ## Two ways to run this plan
 
@@ -38,24 +43,26 @@ Both paths use the same Phase 0 gates. The only difference is who sees the first
 
 Build **Siren**: a multi-tenant status page and incident communications product. Public pages are server-rendered and cached for burst traffic; the internal responder console is Inertia + React. Incidents are state machines backed by typed models; every update fans out to email/SMS/Slack through queued jobs; a durable workflow nags responders for updates, waits for postmortem approval, and survives deploys. Past incidents are searchable by keyword and meaning. A one-week Phase 0 spike validates build times, throughput, workflow semantics under crash, fan-out, realtime, search, deployment, and upgrade cost before we commit.
 
-## Spike status
+## Current status
 
-The Phase 0 vertical slice is live at the repository root (see [`README.md`](../README.md)):
+Siren is live at the repository root (see [`README.md`](../README.md)) and
+dogfoods on Stratus:
 
-- Public status page at `/` for the default team (and `/{team}` for explicit teams)
-- Typed incident state machine
-- Durable subscriber fan-out workflow
-- Durable incident lifecycle workflow with sleeps, postmortem approval, and timeout escalation
-- Queued email delivery with idempotent delivery rows
-- 10k fan-out: **91.09s** on the database queue; **58.33s / 9.22s / 7.90s** on Redis at concurrency 1 / 4 / 8, 0 failed deliveries
-- Reverb: public + private channels verified; **1,000 concurrent subscribers in 1.39s**, 0 failures
-- Search: pgvector keyword/semantic/hybrid over 10k incidents (94.6 ms / 23.5 ms / 156.4 ms)
-- Auth: session login, login rate limiting, memberships, incident policies, bearer API tokens
-- 31 passing tests
-- Local release smoke test after snapshot caching: **3,006 req/s**, p95 **23 ms**, p99 **27 ms**, 0 failures, ~56 MB RSS; ETag/304 revalidation enabled
-- Release build: **2m 09s**, **62 MB** binary
+- Public status page at `/` for the default team (and `/{team}` for explicit teams), cached with ETag/304
+- Typed incident state machine, services/groups, responder console, postmortems + attachments, audit CSV/retention, feature flags
+- Durable subscriber fan-out, incident lifecycle, and verification workflows with idempotent delivery rows
+- Email delivery (log default; Resend/SES configurable) and SMS behind a feature flag (log/Telnyx)
+- Reverb public + private channels, Inertia live props, and public SSE fallback
+- pgvector keyword/semantic/hybrid search + similar incidents
+- Auth: session login, registration, verification/password reset, social login, memberships, policies, bearer API tokens, rate limiting
+- **96 passing Rust tests**; frontend typecheck/lint/build checks in CI
+- Stratus production deployment and PR previews + comments verified (PR #5, deployment 27)
 
-What is still open: Cloud deploy/benchmark, SQS/Cloud fan-out, real embedding relevance, Inertia live props/SSE, and email verification. See [`phase-0-report.md`](phase-0-report.md).
+What is still open: Sentry error forwarding (optional/partial), provider-level
+SQS/Cloud and Resend checks, real embedding provider/relevance, reconnect-after-
+deploy/SSE comparison, and dedicated load-test runs. See
+[`docs/08-current-state.md`](08-current-state.md) for the live candidate list
+and [`mvp-checklist.md`](mvp-checklist.md) for MVP status.
 
 ## Working name
 
@@ -66,4 +73,4 @@ What is still open: Cloud deploy/benchmark, SQS/Cloud fan-out, real embedding re
 - Framework: Laravel Rust `0.4.0` (beta)
 - Decision: **Conditional Go** for the Siren pilot
 - Phase 0 report: [`phase-0-report.md`](phase-0-report.md)
-- Next action: close the Cloud/SQS/Resend/real-embedder gates before the design-partner beta
+- Next action: pick one unblocked candidate in [`docs/08-current-state.md`](08-current-state.md) and run a loop (`scripts/ralph.sh`)

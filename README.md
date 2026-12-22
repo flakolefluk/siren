@@ -23,7 +23,8 @@ Planning and Phase 0 material lives in [`docs/`](docs); framework documentation 
 - Session login, memberships, incident policies, login rate limiting
 - Bearer-token API guard
 - 10k load-test subscriber seeder and bulk delivery creation
-- 31 passing tests
+- Responder console (Inertia + React), services/groups, incident timeline, postmortems + attachments, audit CSV/retention, feature flags, SMS behind a flag, hybrid search + similar incidents, Inertia live props + public SSE fallback
+- 96 passing Rust tests (`cargo test`) plus frontend typecheck/lint/build checks
 
 ## Setup
 
@@ -35,6 +36,9 @@ docker run -d --name siren-pgvector \
   -p 5434:5432 \
   -v siren-pgvector-data:/var/lib/postgresql/data \
   pgvector/pgvector:pg17
+
+# Optional Redis on 6380 (queue benchmarks / Redis-backed dev)
+docker run -d --name siren-redis -p 6380:6379 redis:7-alpine
 
 export PATH="$HOME/.cargo/bin:$HOME/.laravel/bin:$PATH"
 
@@ -105,7 +109,7 @@ REVERB_CHANNEL=status-page.1 node scripts/reverb-probe.mjs
 # publish an update from the console or API; the client prints IncidentUpdated
 ```
 
-Reverb is local-only; production uses Laravel Cloud's managed Reverb. See [`docs/phase-0-checklist.md`](docs/phase-0-checklist.md).
+Reverb is local-only in dev; production uses Stratus-managed Reverb. See [`docs/operations.md`](docs/operations.md).
 
 1k connection load probe:
 
@@ -131,10 +135,11 @@ The step key is stable across retries (`{run_id}:{step_name}`), so `insert_or_ig
 
 ```bash
 cargo fmt --check
-cargo clippy --all-targets
+cargo clippy --all-targets -- -D warnings
 cargo test
 npm run types:check
 npm run check
+npm run build
 ```
 
 ## Layout
@@ -150,12 +155,27 @@ npm run check
 - `database/migrations/` — schema + workflow tables
 - `tests/` — feature tests
 
+## Looping
+
+Siren is set up for fresh-session loops like Stratus. Read [`AGENTS.md`](AGENTS.md)
+(**Working in loops**), [`docs/08-current-state.md`](docs/08-current-state.md),
+and [`docs/09-session-performance.md`](docs/09-session-performance.md). Run:
+
+```sh
+scripts/ralph.sh --for 1h      # fresh-session loop until the deadline
+scripts/ralph.sh -n 3          # or a fixed number of iterations
+```
+
+Each loop picks one candidate, ships code + tests + docs, verifies live when
+needed, commits, updates the handoff, and stops.
+
 ## Caveats
 
-- The public page queries on every request; snapshot caching comes next.
-- Deliveries are created one-by-one; bulk insert is required for 10k fan-out.
-- Email uses the `log` mailer; configure Resend for real delivery.
-- No auth/policies yet; tenant scoping is enforced in queries.
-- `laravel-rust 0.4.0` is beta.
+- The public page snapshot is cached for 10 seconds with ETag/304 revalidation; `Last-Modified` is not implemented.
+- Email defaults to the `log` mailer; configure Resend/SES for real delivery. Provider-level duplicate suppression has not been verified against Resend yet.
+- SMS defaults to `log`; Telnyx delivery is behind the `sms_notifications` feature flag.
+- Sentry error forwarding is optional/partial; OTLP tracing is wired via the `opentelemetry` feature.
+- Search uses a deterministic local embedder in dev; a real provider and relevance evaluation remain pending.
+- `laravel-rust 0.4.0` is beta; pin it and expect breaking changes.
 
-See [`docs/phase-0-checklist.md`](docs/phase-0-checklist.md) for what remains.
+See [`docs/mvp-checklist.md`](docs/mvp-checklist.md) for MVP status and [`docs/08-current-state.md`](docs/08-current-state.md) for the next loop candidates and live environment.

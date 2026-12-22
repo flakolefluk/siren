@@ -1,5 +1,10 @@
 # Phase 0 — Executable Checklist
 
+> **Historical snapshot:** this records the original Phase 0 spike. Many
+> unchecked items below were completed during MVP work; use
+> [`mvp-checklist.md`](mvp-checklist.md) and
+> [`08-current-state.md`](08-current-state.md) for current status.
+>
 > **Spike location:** [repository root](../)
 > **Framework:** `laravel-rust 0.4.0`
 > **Toolchain:** Rust 1.100.1, Laravel CLI 0.3.0, Node 26.12.1

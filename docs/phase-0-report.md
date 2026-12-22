@@ -1,5 +1,11 @@
 # Phase 0 — Framework Fit Report
 
+> **Historical snapshot (2026-12-02):** this report reflects the original
+> Laravel Rust 0.1.4 Phase 0 spike and its 31-test slice. Siren has since
+> upgraded to Laravel Rust 0.4.0 and built out the MVP; see
+> [`mvp-checklist.md`](mvp-checklist.md) and
+> [`08-current-state.md`](08-current-state.md) for current status.
+>
 > **Verdict: Conditional Go.**
 >
 > Laravel Rust clears the local correctness, velocity, realtime, search, and economics gates. Cloud deploy, SQS/Cloud fan-out, real embedding quality, and a `0.x` upgrade remain unverified because they need external accounts or a newer release. Those are pre-beta gates, not reasons to stop the pilot.
