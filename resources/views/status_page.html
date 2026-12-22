@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ snapshot.team_name }} status</title>
-    <link rel="alternate" type="application/atom+xml" title="{{ snapshot.team_name }} incidents" href="/{{ snapshot.slug }}/feed">
+    <link rel="alternate" type="application/atom+xml" title="{{ snapshot.team_name }} incidents" href="{{ base_path }}/feed">
     <style>
         :root { color-scheme: light dark; --accent: {{ snapshot.accent_color }}; }
         body { font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; max-width: 46rem; margin: 4rem auto; padding: 0 1.25rem; line-height: 1.55; }
@@ -76,7 +76,7 @@
         {% endif %}
         {% for incident in snapshot.incidents %}
         <article class="incident">
-            <h3><a href="/{{ snapshot.slug }}/incidents/{{ incident.id }}">{{ incident.title }}</a></h3>
+            <h3><a href="{{ base_path }}/incidents/{{ incident.id }}">{{ incident.title }}</a></h3>
             <p class="meta">{{ incident.status }} · {{ incident.impact }} impact · started {{ incident.started_at }}</p>
         </article>
         {% endfor %}
@@ -87,12 +87,12 @@
         {% endif %}
         {% for incident in snapshot.history %}
         <article class="incident">
-            <h3><a href="/{{ snapshot.slug }}/incidents/{{ incident.id }}">{{ incident.title }}</a></h3>
+            <h3><a href="{{ base_path }}/incidents/{{ incident.id }}">{{ incident.title }}</a></h3>
             <p class="meta">{{ incident.status }} · {{ incident.impact }} impact · resolved {{ incident.resolved_at }}</p>
         </article>
         {% endfor %}
         <h2>Subscribe to updates</h2>
-        <form class="subscribe" method="POST" action="/{{ snapshot.slug }}/subscribe">
+        <form class="subscribe" method="POST" action="{{ base_path }}/subscribe">
             {{ csrf_field() }}
             <input type="email" name="email" value="{{ old('email') }}" placeholder="you@example.com" autocomplete="email" required>
             <select name="service_id">
@@ -105,7 +105,7 @@
         </form>
         {% if error("email") %}<p class="error">{{ error("email") }}</p>{% endif %}
         {% if sms_enabled %}
-        <form class="subscribe" method="POST" action="/{{ snapshot.slug }}/subscribe/sms">
+        <form class="subscribe" method="POST" action="{{ base_path }}/subscribe/sms">
             {{ csrf_field() }}
             <input type="tel" name="phone" placeholder="+1 555 0100" autocomplete="tel" required>
             <button type="submit">Subscribe by SMS</button>
@@ -117,12 +117,12 @@
         {% if snapshot.support_url %}
         <p class="meta">Need help? <a href="{{ snapshot.support_url }}">Contact support</a>.</p>
         {% endif %}
-        <p class="meta"><a href="/{{ snapshot.slug }}/feed">Atom feed</a></p>
+        <p class="meta"><a href="{{ base_path }}/feed">Atom feed</a></p>
     </footer>
 
     <script>
         if (window.EventSource) {
-            const events = new EventSource("/{{ snapshot.slug }}/events");
+            const events = new EventSource("{{ base_path }}/events");
             events.addEventListener("update", () => window.location.reload());
         }
     </script>

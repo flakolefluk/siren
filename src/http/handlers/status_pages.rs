@@ -9,10 +9,34 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::features;
+use crate::http::handlers::welcome;
 use crate::models::{
     Impact, Incident, IncidentService, IncidentStatus, IncidentUpdate, Postmortem, PostmortemStatus, Service,
     ServiceStatus, Team,
 };
+
+/// The team shown at `/`: `SIREN_DEFAULT_TEAM` when set, otherwise the first team.
+pub async fn default_team() -> laravel::Result<Option<Team>> {
+    if let Ok(slug) = std::env::var("SIREN_DEFAULT_TEAM") {
+        let slug = slug.trim();
+        if !slug.is_empty() {
+            return Team::query().filter(Team::slug.eq(slug)).first().await;
+        }
+    }
+
+    Team::query().order_by(Team::id.asc()).first().await
+}
+
+/// Canonical URL for a team's status page: `/` for the default team, `/{slug}` otherwise.
+pub async fn team_path(team: &Team) -> laravel::Result<String> {
+    let is_default = default_team().await?.is_some_and(|default| default.id == team.id);
+
+    Ok(if is_default {
+        "/".to_owned()
+    } else {
+        format!("/{}", team.slug)
+    })
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct StatusPageSnapshot {
@@ -75,7 +99,21 @@ impl StatusPageIncident {
     }
 }
 
+/// Public status page for the default team at `/`.
+pub async fn home(request: Request) -> laravel::Result<Response> {
+    match default_team().await? {
+        Some(team) => render_show(team, request, "").await,
+        None => Ok(welcome::show().await.into_response()),
+    }
+}
+
+/// Public status page for one explicit team at `/{team}`.
 pub async fn show(team: Team, request: Request) -> laravel::Result<Response> {
+    let base_path = format!("/{}", team.slug);
+    render_show(team, request, &base_path).await
+}
+
+async fn render_show(team: Team, request: Request, base_path: &str) -> laravel::Result<Response> {
     laravel::context::add("team_id", team.id);
     let snapshot = snapshot(&team).await?;
     let etag = format!("\"{}\"", snapshot.version);
@@ -85,20 +123,43 @@ pub async fn show(team: Team, request: Request) -> laravel::Result<Response> {
     }
 
     let sms_enabled = feature::active(features::sms_notifications).await?;
+    let home_path = if base_path.is_empty() { "/" } else { base_path };
 
-    Ok(view("status_page", data! { snapshot, sms_enabled })
-        .with_header("etag", etag)
-        .with_headers([
-            (
-                "cache-control",
-                "public, max-age=10, s-maxage=10, stale-while-revalidate=60",
-            ),
-            ("x-content-type-options", "nosniff"),
-        ])
-        .into_response())
+    Ok(view(
+        "status_page",
+        data! {
+            snapshot,
+            sms_enabled,
+            base_path,
+            home_path
+        },
+    )
+    .with_header("etag", etag)
+    .with_headers([
+        (
+            "cache-control",
+            "public, max-age=10, s-maxage=10, stale-while-revalidate=60",
+        ),
+        ("x-content-type-options", "nosniff"),
+    ])
+    .into_response())
 }
 
+/// Incident detail for the default team at `/incidents/{incident}`.
+pub async fn home_incident(incident: Incident) -> laravel::Result<Response> {
+    match default_team().await? {
+        Some(team) => render_incident(team, incident, "").await,
+        None => Ok((StatusCode::NOT_FOUND, "No status page configured").into_response()),
+    }
+}
+
+/// Incident detail for an explicit team at `/{team}/incidents/{incident}`.
 pub async fn incident(team: Team, incident: Incident) -> laravel::Result<Response> {
+    let base_path = format!("/{}", team.slug);
+    render_incident(team, incident, &base_path).await
+}
+
+async fn render_incident(team: Team, incident: Incident, base_path: &str) -> laravel::Result<Response> {
     laravel::context::add("team_id", team.id);
 
     if incident.team_id != team.id {
@@ -138,6 +199,7 @@ pub async fn incident(team: Team, incident: Incident) -> laravel::Result<Respons
         .first()
         .await?;
 
+    let home_path = if base_path.is_empty() { "/" } else { base_path };
     let page = view(
         "incident",
         data! {
@@ -150,6 +212,8 @@ pub async fn incident(team: Team, incident: Incident) -> laravel::Result<Respons
             incident,
             updates,
             affected_services,
+            base_path,
+            home_path
         },
     )
     .with_header("cache-control", "no-store");
@@ -162,17 +226,45 @@ pub async fn incident(team: Team, incident: Incident) -> laravel::Result<Respons
     Ok(page.into_response())
 }
 
+/// Atom feed for the default team's incidents at `/feed`.
+pub async fn home_feed() -> Response {
+    match default_team().await {
+        Ok(Some(team)) => match feed_page(team, "").await {
+            Ok(view) => view.into_response(),
+            Err(error) => error.into_response(),
+        },
+        Ok(None) => (StatusCode::NOT_FOUND, "No status page configured").into_response(),
+        Err(error) => error.into_response(),
+    }
+}
+
+/// Atom feed for an explicit team at `/{team}/feed`.
 pub async fn feed(team: Team) -> laravel::Result<View> {
+    let base_path = format!("/{}", team.slug);
+    feed_page(team, &base_path).await
+}
+
+async fn feed_page(team: Team, base_path: &str) -> laravel::Result<View> {
     laravel::context::add("team_id", team.id);
     let snapshot = snapshot(&team).await?;
 
-    Ok(view("status_feed", data! { snapshot }).with_header("content-type", "application/atom+xml; charset=utf-8"))
+    Ok(view("status_feed", data! { snapshot, base_path })
+        .with_header("content-type", "application/atom+xml; charset=utf-8"))
 }
 
 #[laravel::query]
 pub struct EventsQuery {
     #[serde(default)]
     pub once: Option<String>,
+}
+
+/// SSE version stream for the default team's status page at `/events`.
+pub async fn home_events(Query(query): Query<EventsQuery>) -> Response {
+    match default_team().await {
+        Ok(Some(team)) => events(team, Query(query)).await.into_response(),
+        Ok(None) => (StatusCode::NOT_FOUND, "No status page configured").into_response(),
+        Err(error) => error.into_response(),
+    }
 }
 
 pub async fn events(team: Team, Query(query): Query<EventsQuery>) -> EventStream {

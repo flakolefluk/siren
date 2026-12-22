@@ -22,7 +22,7 @@ async fn subscribing_sends_a_verification_link_and_requires_confirmation(app: Ap
     app.post(format!("/{}/subscribe", team.slug))
         .form([("email", "new-subscriber@example.com")])
         .await
-        .assert_redirect_to(format!("/{}", team.slug));
+        .assert_redirect_to("/");
 
     mail.assert_sent_where::<Message>(|sent| {
         sent.has_to("new-subscriber@example.com") && sent.subject().contains("Confirm")
@@ -41,9 +41,7 @@ async fn subscribing_sends_a_verification_link_and_requires_confirmation(app: Ap
 
     let verify_url = url::temporary_signed_route(subscriptions::verify, 48.hours(), subscription.id)?;
 
-    app.get(path_of(&verify_url))
-        .await
-        .assert_redirect_to(format!("/{}", team.slug));
+    app.get(path_of(&verify_url)).await.assert_redirect_to("/");
 
     let subscription = Subscription::find_or_fail(subscription.id).await?;
     assert!(subscription.verified_at.is_some());
@@ -87,9 +85,7 @@ async fn a_signed_unsubscribe_link_removes_the_subscription(app: Application) ->
 
     let unsubscribe_url = url::temporary_signed_route(subscriptions::unsubscribe, 30.days(), subscription.id)?;
 
-    app.get(path_of(&unsubscribe_url))
-        .await
-        .assert_redirect_to(format!("/{}", team.slug));
+    app.get(path_of(&unsubscribe_url)).await.assert_redirect_to("/");
 
     assert!(Subscription::find(subscription.id).await?.is_none());
     assert!(Subscriber::find(subscriber.id).await?.is_none());
@@ -115,6 +111,28 @@ async fn subscribing_twice_keeps_one_subscription(app: Application) -> laravel::
         .await?;
 
     assert_eq!(count, 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn subscribing_from_the_root_uses_the_default_team(app: Application) -> laravel::Result<()> {
+    let team = Team::factory().create().await?;
+    let _mail = mail::fake();
+
+    app.post("/subscribe")
+        .form([("email", "root-subscriber@example.com")])
+        .await
+        .assert_redirect_to("/");
+
+    let subscription = Subscription::query()
+        .filter(Subscription::team_id.eq(team.id))
+        .first()
+        .await?
+        .expect("the root subscription was created");
+
+    let subscriber = Subscriber::find_or_fail(subscription.subscriber_id).await?;
+    assert_eq!(subscriber.email.as_deref(), Some("root-subscriber@example.com"));
 
     Ok(())
 }

@@ -8,7 +8,7 @@ Planning and Phase 0 material lives in [`docs/`](docs); framework documentation 
 
 ## What works
 
-- Public status page: `GET /siren` (snapshot cached for 10 seconds, invalidated on incident changes)
+- Public status page: `GET /` for the default team (or `GET /{team}` for an explicit team; snapshot cached for 10 seconds, invalidated on incident changes)
 - Health check: `GET /up`
 - Framework version: `GET /api/version`
 - Typed models: teams, services, incidents, incident updates, subscribers, subscriptions, deliveries
@@ -45,7 +45,7 @@ npm run build
 laravel dev
 ```
 
-Open <http://127.0.0.1:8000/siren>.
+Open <http://127.0.0.1:8000/>. With multiple teams, `/` serves the first team unless `SIREN_DEFAULT_TEAM=<team-slug>` is set; `/<team>` still serves any team explicitly.
 
 ## Drive an incident
 

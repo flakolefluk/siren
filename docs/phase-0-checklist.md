@@ -93,7 +93,7 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 Public page after the update:
 
 ```text
-GET /siren -> 200
+GET / -> 200
 Elevated database latency
 identified · major impact · started 2026-12-02T00:25:45.942539Z
 ```
@@ -270,7 +270,7 @@ laravel dev
 
 Open:
 
-- `http://127.0.0.1:8000/siren` — public status page
+- `http://127.0.0.1:8000/` — public status page
 - `http://127.0.0.1:8000/up` — health check
 - `http://127.0.0.1:8000/api/version` — framework version
 

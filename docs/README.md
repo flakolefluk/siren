@@ -42,7 +42,7 @@ Build **Siren**: a multi-tenant status page and incident communications product.
 
 The Phase 0 vertical slice is live at the repository root (see [`README.md`](../README.md)):
 
-- Public status page at `/siren`
+- Public status page at `/` for the default team (and `/{team}` for explicit teams)
 - Typed incident state machine
 - Durable subscriber fan-out workflow
 - Durable incident lifecycle workflow with sleeps, postmortem approval, and timeout escalation
