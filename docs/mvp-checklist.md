@@ -25,6 +25,7 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 - [x] Branding: name, logo URL, accent color, support URL
 - [x] Public incident history
 - [x] Atom feed
+- [x] Stratus gateway validation: HTTPS public page ETag/304 verified; 50/100/250 RPS × 60 s sustained with 0 errors after temporarily raising the gateway global rate limit (loop 9; WAN-dominated latency, 1k/5k RPS deferred)
 
 ## Incidents
 
@@ -45,6 +46,7 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 - [x] Email delivery (log default; Resend by setting MAIL_MAILER=resend)
 - [x] SMS through Telnyx behind a feature flag (log/fake default)
 - [x] Delivery log in the responder console
+- [x] Stratus managed queue validation: 10k fan-out on managed Valkey queue (concurrency 4), 10,003 deliveries sent, 0 failed/duplicates, 16.64 s publish-to-last-sent (loop 9; SQS/Resend checks still credential-gated)
 
 ## Workflows
 
@@ -67,6 +69,7 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 - [x] Similar incidents panel
 - [x] Pluggable embedder provider seam with local default (`EMBEDDING_PROVIDER`)
 - [~] Hand-labeled relevance fixture/harness (local baseline measured; real provider evaluation pending owner decision)
+- [x] Stratus managed Postgres validation: 10k incidents on managed pgvector Postgres; seed 0.49 s, import 28.5 s, keyword avg 138.9 ms / semantic 17.5 ms / hybrid 245.3 ms (loop 9; 100k deferred post-MVP)
 
 ## Postmortems
 

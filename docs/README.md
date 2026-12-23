@@ -58,10 +58,12 @@ dogfoods on Stratus:
 - **111 passing Rust tests**; frontend typecheck/lint/build checks in CI; public status page SSE/polling browser harness
 - Stratus production deployment and PR previews + comments verified (PR #5, deployment 27)
 
-What is still open: provider-level SQS/Cloud and Resend checks, live
-embedding-provider choice/relevance evaluation (the embedder seam and local
-relevance harness are in place), reconnect-after-deploy/SSE comparison, and
-dedicated load-test runs. See
+Modest MVP validation on Stratus completed in loop 9 (10k pgvector search,
+10k managed-queue fan-out, and 50/100/250 RPS HTTPS public-page runs with
+ETag/304). What is still open: provider-level SQS/Cloud and Resend checks,
+live embedding-provider choice/relevance evaluation (the embedder seam and
+local relevance harness are in place), and larger dedicated-host scale runs
+(100k search, sustained 1k/5k RPS). See
 [`docs/08-current-state.md`](08-current-state.md) for the live candidate list
 and [`mvp-checklist.md`](mvp-checklist.md) for MVP status.
 

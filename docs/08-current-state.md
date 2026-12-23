@@ -1,29 +1,38 @@
 # Current state and session handoff
 
-> Snapshot: **2026-12-22** (loop 8). Siren app + Stratus dogfood environment.
+> Snapshot: **2026-12-23** (loop 9). Siren app + Stratus dogfood environment.
 > This file is the source of truth for resuming work after a context
 > compaction or a machine restart.
 >
-> **Compaction handoff:** `main` is clean at the loop-8 commit; local `main`
-> is ahead of `origin/main` by loops 3–8 (Sentry, contract tests, embedder
+> **Compaction handoff:** `main` is clean at the loop-9 commit; local `main`
+> is ahead of `origin/main` by loops 3–9 (Sentry, contract tests, embedder
 > seam/relevance harness, SSE catch-up + runtime Reverb config, status page
-> polling fallback, public SSE browser harness). Siren runs **Laravel Rust
-> 0.4.0**, with runtime `window.__SIREN_REVERB__` from `REVERB_*` env in the
-> Inertia root view. Production on Stratus is deployment 28 (`siren:manual-28`,
-> commit `2343833`) at `https://production.apps.49-12-105-22.sslip.io`; `/up`
-> 200, `/` 200, `/api/version` → `{"laravel":"0.4.0"}`, managed Reverb enabled
-> at `ws.apps.49-12-105-22.sslip.io`. PR #7 preview verified the polling
-> fallback (`/status-version` + page polling when SSE is buffered) with CI green
+> polling fallback, public SSE browser harness, modest Stratus validation).
+> Siren runs **Laravel Rust 0.4.0**, with runtime `window.__SIREN_REVERB__`
+> from `REVERB_*` env in the Inertia root view. Production on Stratus is
+> deployment 28 (`siren:manual-28`, commit `2343833`) at
+> `https://production.apps.49-12-105-22.sslip.io`; `/up` 200, `/` 200,
+> `/api/version` → `{"laravel":"0.4.0"}`, managed Reverb enabled at
+> `ws.apps.49-12-105-22.sslip.io`. PR #7 preview verified the polling fallback
+> (`/status-version` + page polling when SSE is buffered) with CI green
 > (Rust + Frontend), then was closed and its preview/branch removed; it is not
 > merged, so production does not yet have `/status-version`. Local suite is
-> **111** Rust tests; the new browser harness `scripts/status-sse-browser.mjs`
-> (`npm run test:status-browser`) passed locally against `127.0.0.1:8019` (fast
-> SSE, buffered polling fallback, reconnect catch-up). Disk is tight: host
-> ~0.67 GiB free, Docker VM ~0.5 GiB free; keep test binaries clean.
-> **Next candidate:** run the MVP validation plan via Stratus (below): a
-> temporary dedicated Stratus host (cpx41, ~$0.06/hr, under ~$1 for an 8-hour
-> run) for the 100k search, 10k fan-out, and 1k/5k RPS benchmarks; or the
-> unblocked real-embedding-provider code seam. No in-flight work.
+> **111** Rust tests; the browser harness `scripts/status-sse-browser.mjs`
+> (`npm run test:status-browser`) passed locally against `127.0.0.1:8019`.
+> **Loop 9 (2026-12-23):** modest MVP validation ran on `stratus-acceptance`
+> with a throwaway `bench` env (prebuilt prod image, no code changes): 10k
+> incidents on managed pgvector Postgres (seed 0.49 s, import 28.5 s, keyword
+> avg 138.9 ms / semantic 17.5 ms / hybrid 245.3 ms); 10k fan-out on managed
+> Valkey queue at concurrency 4 (10,003 sent, 0 failed/duplicates, 16.64 s
+> publish-to-last-sent); gateway HTTPS public page 50/100/250 RPS × 60 s all
+> 200 with 0 errors after temporarily raising gateway global limit 50/100 →
+> 300/600 and restoring it; ETag/304 verified. All temp env/resources/cert
+> secret removed; production healthy; host `/` 9.9 GiB free (was 10 GiB).
+> Local disk `/` ~3.5 GiB free. See `docs/07` Loop 9 for details.
+> **Next candidate:** none unblocked — remaining work needs an owner decision
+> or credentials (embedding provider + API key, Resend domain/key, SQS
+> choice) or is deferred post-MVP scale hardening (100k search, sustained
+> 1k/5k RPS on a dedicated host). No in-flight work.
 
 ## Resume checklist
 
@@ -106,6 +115,12 @@ a service). Tests refresh the configured test database. Local dev URLs:
 
 ### MVP validation plan via Stratus (agreed 2026-12-23)
 
+**Status: modest validation completed in loop 9** on `stratus-acceptance`
+(throwaway `bench` env, prebuilt `siren:manual-28`, managed pgvector DB,
+Valkey cache, managed queue concurrency 4, 50/100/250 RPS through the gateway;
+results in `docs/07` Loop 9). Remaining items here are optional scale
+hardening or need owner decisions/credentials.
+
 The remaining MVP items are validation/hardening evidence, not product
 features. Siren already runs on Stratus (Laravel Rust runtime, managed
 pgvector Postgres, Valkey, managed queue, Reverb, one-off commands), so Stratus
@@ -115,10 +130,10 @@ gateway also defaults to 50 rps / burst 100 per pod (`gateway.rateLimit`).
 
 Order:
 
-1. **Temporary dedicated Stratus host** (unblocked; small Hetzner spend —
-   Hetzner pricing API 2026-12-23: cpx41 8 vCPU/16 GB/240 GB is $0.0609/hr net
-   plus $0.001/hr IPv4, so an 8-hour run is roughly $0.50; under $1 typical,
-   $2–3 with retries or a full day).
+1. **Temporary dedicated Stratus host** (deferred post-MVP scale hardening;
+   small Hetzner spend — Hetzner pricing API 2026-12-23: cpx41 8 vCPU/16 GB/
+   240 GB is $0.0609/hr net plus $0.001/hr IPv4, so an 8-hour run is roughly
+   $0.50; under $1 typical, $2–3 with retries or a full day).
    - Provision a temporary `cpx41` with `~/.config/stratus/hetzner-token`;
      install published Stratus v0.4.0 (one-command k3s installer; see
      `../laravel-oc/docs/12-first-install.md` and the fresh-host acceptance
@@ -161,23 +176,19 @@ Order:
        1k/5k RPS to a dedicated host as post-MVP scale hardening.
      - Cold Siren Rust build on a CX23 takes ~17 min with swap (warm ~2 min);
        use a prebuilt image or warm cache where possible.
-     - **Chosen 2026-12-23: reuse `stratus-acceptance`** with a throwaway
-       environment on app `siren` (e.g. `bench`) deployed from the existing
-       prebuilt image
+     - **Done 2026-12-23 (loop 9): reused `stratus-acceptance`** with a
+       throwaway `bench` environment on app `siren` from the existing prebuilt
+       image
        `stratus-registry.stratus-system.svc.cluster.local:5000/siren:manual-28`
-       (commit `2343833`; no rebuild), plus throwaway managed Postgres
-       (`vector` extension, 2 GB), Valkey/cache and queue. Run `db:seed` via
-       `env-run`, keep runs short/off-peak (2 vCPU shared with production),
-       set per-environment `--rate-limit-per-second/--rate-limit-burst` for
-       the load test, and delete the bench env/resources afterwards. No Siren
-       code change is required: `spike:seed-incidents`, `search:import`,
-       `spike:search`, `spike:seed-subscribers`, `incidents:declare`,
-       `incidents:update`, `queue:work --concurrency=4|8` and `db:seed` are all
-       in that image. Optional later: a `spike:*` p50/p95 latency and
+       (commit `2343833`; no rebuild), throwaway managed Postgres (`vector`
+       extension, 2 GB), Valkey/cache, and queue (concurrency 4). Ran
+       `migrate --force` and `db:seed --force` via `env-run`, 10k search, 10k
+       fan-out, and 50/100/250 RPS public-page runs; deleted env/resources and
+       a leftover cert secret afterwards. No Siren code change was needed.
+       Results and the gateway global-rate-limit gotcha are in `docs/07`
+       Loop 9 and below. Optional later: a `spike:*` p50/p95 latency and
        delivery-summary command (currently `spike:search` prints one query
-       duration and deliveries are read from the console/DB). The local main
-       commits after `2343833` (loops 3–8) are not in the prod image; they are
-       not needed for these modest tests.
+       duration and deliveries are read from the console/DB).
 2. **Real embedding provider** (unblocked code work; provider/model choice +
    API key still an owner decision): implement e.g. OpenAI
    `text-embedding-3-small` (1536 dims, matching the pgvector schema) behind
@@ -201,14 +212,19 @@ evidence.
 
 Unblocked, pick one per loop:
 
-- Start the MVP validation plan above (step 1 or step 2).
+- None currently unblocked. The modest Stratus MVP validation (loop 9) is
+  complete; remaining checks need owner decisions/credentials or are deferred
+  scale hardening.
 
 Blocked / needs decision or external credentials:
 
-- Real embedding provider choice + API key (step 2 code is unblocked; live
-  evaluation waits on credentials).
+- Real embedding provider choice + API key (live relevance evaluation;
+  adapter code can follow the choice).
 - Resend provider-level duplicate suppression (verified domain + API key).
-- SQS comparison (AWS/SQS credentials or drop in favor of Stratus queue).
+- SQS comparison (AWS/SQS credentials or drop in favor of Stratus Valkey
+  queue fan-out evidence from loop 9).
+- Optional scale hardening: 100k incident search and sustained 1k/5k RPS on a
+  temporary dedicated host (deferred post-MVP).
 - Post-beta backlog (owner decision).
 
 ## Gotchas
@@ -221,6 +237,21 @@ Blocked / needs decision or external credentials:
   polling after a 5-second SSE open timeout, so public updates work on Stratus
   without SSE. SSE works directly/local. Preview managed Reverb is opt-in
   (`stratus-cli reverb <env> --enable --allowed-origins <preview-host>`).
+- **Stratus gateway rate limiting:** the gateway's global token bucket
+  (`GATEWAY_RATE_LIMIT_RPS` / `GATEWAY_RATE_LIMIT_BURST`, chart
+  `gateway.rateLimit`, default 50 rps / burst 100 per pod) runs **before** the
+  per-environment `rateLimitPerSecond`/`rateLimitBurst`; raising only the
+  environment limit still returns 429 above the global default. For load tests
+  temporarily raise the gateway deployment env (loop 9 used 300/600 for 100/250
+  RPS, then restored 50/100 and rolled out). The public page also carries
+  `Set-Cookie` (XSRF/session) in responses, so don't assume gateway response
+  caching; ETag/304 works.
+- **Throwaway Stratus env cleanup:** `env-create --image` without a deploy
+  command leaves `deployCommand` empty, so a deploy of a prebuilt image does
+  not run migrations — run `./siren migrate --force` and `db:seed --force` via
+  `env-run`. After `env-delete`, delete any leftover cert-manager
+  `Certificate` and its TLS secret (`stratus-cert-<host>...` in
+  `stratus-system`), then delete the queue/database/cache resources.
 - **Squash merges:** Stratus deploys from `main`; keep PR branches up to date
   and expect a new production deployment after a merge.
 - **Local tests:** `cargo test` requires Postgres/pgvector; the test harness

@@ -4,6 +4,56 @@
 > `docs/08-current-state.md` and `docs/19-verification-index.md`. Keep each
 > entry short: what shipped, how it was verified, and any follow-up.
 
+## Loop 9 — Modest MVP validation on Stratus acceptance (2026-12-23)
+
+- No Siren code changes; deployed the existing production image
+  (`stratus-registry.stratus-system.svc.cluster.local:5000/siren:manual-28`,
+  commit `2343833`) to a throwaway `bench` environment on app `siren` at
+  `bench.apps.49-12-105-22.sslip.io`, backed by throwaway `siren-bench-db`
+  (Postgres 17, `vector` extension, 2 GB), `siren-bench-cache` (Valkey, 256 MB,
+  noeviction), and `siren-bench-queue` (managed Valkey queue, one worker,
+  concurrency 4). `env-create --image` did not set `deployCommand`, so
+  migrations ran via `env-run` (`/usr/local/bin/siren migrate --force`);
+  `db:seed --force` seeded team `siren`.
+- **10k search on Stratus-managed pgvector Postgres:** `spike:seed-incidents
+  siren --count=10000` took **0.49 s**; `search:import Incident` embedded
+  10,000 rows in **28.5 s**. Five queries per mode: keyword **123–182 ms**
+  (avg 138.9 ms), semantic **11–26 ms** (avg 17.5 ms), hybrid **199–319 ms**
+  (avg 245.3 ms). One keyword query (`database connection timeouts`) returned
+  0 while semantic/hybrid returned 10; no errors. Local baseline was 94.6 /
+  23.5 / 156.4 ms and import 53.47 s.
+- **10k fan-out on Stratus-managed queue:** `spike:seed-subscribers` seeded
+  10,000 load-test subscribers (10,003 subscriptions) in 0.65 s. Declared
+  incident #10001 and ran `incidents:update 10001 identified ...` via managed
+  worker concurrency 4: **10,003 deliveries, 10,003 sent, 0 failed, 10,003
+  distinct subscriptions and idempotency keys, 0 duplicate groups**. DB time
+  from `published_at` to last `sent_at` was **16.64 s** (send window 14.68 s),
+  under the 60 s target; `failed_jobs=0`, `jobs=0`. Local baseline was 9.22 s
+  at concurrency 4.
+- **Public page load through the Stratus gateway (HTTPS):** ETag/304 verified
+  (`etag: "2026-12-23T14:14:51.312637Z"`, `If-None-Match` → 304; `cache-control:
+  public, max-age=10, s-maxage=10, stale-while-revalidate=60`). At 50 rps × 60 s
+  (default gateway limit): 3,000/3,000 200, 0 errors, 49.8 rps actual, p50
+  240.83 ms / p95 316.16 ms / p99 678.44 ms from the laptop over WAN. A 100 rps
+  run with only the per-environment limit raised to 300/600 still hit the
+  gateway global default: 3,065 200 / 2,935 429. Temporarily setting the
+  gateway deployment env `GATEWAY_RATE_LIMIT_RPS=300`/`BURST=600` (rolled out,
+  then restored to 50/100) gave **100 rps × 60 s: 6,000/6,000 200** (p50
+  230.20 / p95 233.23 / p99 665.55 ms) and **250 rps × 60 s: 15,000/15,000
+  200** (p50 223.48 / p95 228.54 / p99 661.78 ms), 0 errors both. WAN round
+  trip is ~230 ms (connect 244 ms, TLS 467 ms, TTFB 703 ms for one curl), so
+  p50 ≈ one RTT; server/edge overhead is not isolated by the remote generator
+  and p95 <100 ms is not provable from the laptop.
+- Production `siren` stayed healthy: `/up` 200 and `/` 200 after every load
+  run; control plane `status` ok. Cleanup deleted the bench env, queue, DB,
+  cache, and a leftover cert-manager cert secret; gateway env restored to
+  `50/100` and rolled out; routes/DB/cache/queue only production remain; pod
+  count 31 and job count 8 match pre-test; host `/` 9.9 GiB free (was 10 GiB).
+- Follow-up: 100k search and sustained 1k/5k RPS remain post-MVP scale
+  hardening; SQS/Resend/live-embedding checks still need credentials or an
+  owner decision. Optional Siren `spike:*` report commands could summarize
+  p50/p95 and delivery counts.
+
 ## Loop 8 — Public status page browser harness (2026-12-22)
 
 - Added `scripts/status-sse-browser.mjs` (`npm run test:status-browser`): a
