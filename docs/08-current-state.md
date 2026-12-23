@@ -198,9 +198,11 @@ Order:
 3. **Credential-gated / owner decisions:**
    - Resend provider-level duplicate suppression (verified domain + API key;
      `DeliverNotification` already sends `Idempotency-Key: delivery:<id>`).
-   - SQS comparison: provide AWS/SQS credentials (Stratus has no native SQS
-     adapter; external queue via env/workers only) or drop it and use the
-     Stratus Valkey/database queue benchmark as fan-out evidence.
+   - SQS comparison: provide AWS/SQS credentials (Stratus v0.4 queue workers
+     support `backend = sqs` via `queue-create --backend sqs --queue-url ...
+     --region ... --access-key-id ... --secret-access-key ...`; it attaches to
+     an external SQS queue rather than provisioning one) or drop it and use
+     the Stratus Valkey/database queue benchmark as fan-out evidence.
    - Post-beta backlog (custom domains/TLS, multiple status pages per team,
      Slack/PagerDuty/Datadog integrations, billing, AI drafting) — see
      `docs/project-plan.md` §3.3; do not start without an owner decision.
