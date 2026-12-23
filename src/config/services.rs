@@ -9,6 +9,13 @@ pub struct Sentry {
 }
 
 #[derive(Debug, Clone, Section)]
+pub struct Embeddings {
+    /// `local` (default) or a provider registered in `src/app.rs`.
+    #[env("EMBEDDING_PROVIDER", default = "local")]
+    pub provider: String,
+}
+
+#[derive(Debug, Clone, Section)]
 pub struct Audit {
     /// Delete audit events older than this many days when `audit:prune` runs.
     #[env("AUDIT_RETENTION_DAYS", default = 365)]

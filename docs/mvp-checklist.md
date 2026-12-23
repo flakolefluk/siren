@@ -64,6 +64,8 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 - [x] Keyword search with a console search page
 - [x] Hybrid/semantic search behind a flag
 - [x] Similar incidents panel
+- [x] Pluggable embedder provider seam with local default (`EMBEDDING_PROVIDER`)
+- [~] Hand-labeled relevance fixture/harness (local baseline measured; real provider evaluation pending owner decision)
 
 ## Postmortems
 

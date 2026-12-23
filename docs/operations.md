@@ -23,7 +23,7 @@ The application ships as one Rust binary plus the frontend build and runtime dir
 5. Run `./siren reverb:start` only when self-hosting WebSockets. Production normally uses managed Reverb.
 6. Terminate TLS at a reverse proxy and forward to the port in `SERVER_PORT` (default `8000`). Point the load balancer health check at `/up`.
 
-Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, `APP_KEY`, `DATABASE_URL`, and the mail/SMS/S3 credentials for the environment. Never reuse a local `APP_KEY` in production.
+Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, `APP_KEY`, `DATABASE_URL`, and the mail/SMS/S3 credentials for the environment. Never reuse a local `APP_KEY` in production. `EMBEDDING_PROVIDER` defaults to `local` (deterministic local embedder); changing it requires registering that provider in `src/app.rs`.
 
 ## Observability
 

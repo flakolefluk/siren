@@ -1,22 +1,24 @@
 # Current state and session handoff
 
-> Snapshot: **2026-12-22** (loop 4). Siren app + Stratus dogfood environment.
+> Snapshot: **2026-12-22** (loop 5). Siren app + Stratus dogfood environment.
 > This file is the source of truth for resuming work after a context
 > compaction or a machine restart.
 >
-> **Compaction handoff:** `main` is clean at the loop-4 commit; Siren runs
+> **Compaction handoff:** `main` is clean at the loop-5 commit; Siren runs
 > **Laravel Rust 0.4.0** with the default team status page at `/` (and
 > explicit `/{team}` pages). Production on Stratus is deployment 27
 > (`siren:manual-27`, commit `2c7a617`) at
 > `https://production.apps.49-12-105-22.sslip.io`; `/up` 200, `/` 200,
 > `/api/version` → `{"laravel":"0.4.0"}`. CI is green on `2c7a617` (Rust +
-> Frontend, **96** Rust tests); loop 3 added Sentry forwarding and loop 4
-> added `tests/framework_contract.rs`, bringing the local suite to **105**
-> tests. Sentry is optional: set `SENTRY_DSN` to enable errors/logs/traces,
-> unset/empty is a no-op, and tests force it empty. Local disk is tight
-> (~1.5 GiB free); `target/` ~166 MB plus the shared Cargo build dir.
-> **Next candidate:** pick one unblocked item under **Next loop candidates**
-> below. No in-flight work.
+> Frontend, **96** Rust tests); loop 3 added Sentry forwarding, loop 4 added
+> `tests/framework_contract.rs`, and loop 5 added a swappable `Embedder`
+> provider seam (`EMBEDDING_PROVIDER`, default `local`) plus a 12-incident /
+> 20-query hand-labeled relevance fixture and harness, bringing the local
+> suite to **108** tests. Sentry is optional: set `SENTRY_DSN` to enable
+> errors/logs/traces, unset/empty is a no-op, and tests force it empty. Local
+> snapshot clears Cargo incremental cache); `target/` ~237 MB plus the shared Cargo build dir. **Next candidate:**
+> reconnect-after-deploy + SSE comparison (live Stratus preview). No in-flight
+> work.
 
 ## Resume checklist
 
@@ -103,11 +105,7 @@ Unblocked, pick one per loop:
    Reverb reconnect after a deploy and compare the public SSE fallback with
    Reverb on a live Stratus preview; record results in `docs/07` and update
    `docs/phase-0-checklist.md`/`docs/mvp-checklist.md`.
-2. **Real embedder seam + relevance harness.** Make the embedder provider
-   pluggable (keep the deterministic local embedder as default), add a
-   hand-labeled relevance fixture and a fake-provider test; live provider
-   credentials/relevance remain a decision for the owner.
-3. **100k incident search benchmark.** Seed/import 100k incidents locally
+2. **100k incident search benchmark.** Seed/import 100k incidents locally
    with pgvector, measure index build and keyword/semantic/hybrid latency,
    and record the numbers (local Postgres; check disk first).
 
@@ -131,6 +129,14 @@ Blocked / needs decision or external credentials:
 - **Auth in tests:** tests use `src/testing.rs` with memory cache/session,
   sync queue, log mail/SMS, and discarded broadcasts; production env is in
   `.env`/Stratus environment variables.
+- **Embedder vs search engine:** `EMBEDDING_PROVIDER=local` (default) uses
+  the deterministic bag-of-words embedder; the `dyn Embedder` trait contract
+  lives in `src/services/embeddings.rs` and is registered in `src/app.rs`.
+  Swap it in tests with `app.swap_as(fake)` or register a real provider in
+  `src/app.rs`; live provider credentials and relevance evaluation with a real
+  model remain an owner decision. `tests/search_relevance.rs` runs the
+  hand-labeled fixture in `tests/fixtures/search_relevance.json` (local
+  baseline: keyword 0.55, semantic 0.85, hybrid 0.90 recall@3).
 - **Sentry vs OTLP:** Sentry forwarding uses the `sentry` 0.49 crate with
   tracing layers, enabled only for a valid non-empty `SENTRY_DSN`; tests set
   `SENTRY_DSN=""`. OTLP traces remain wired behind the `opentelemetry`

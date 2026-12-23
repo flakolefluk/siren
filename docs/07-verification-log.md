@@ -4,6 +4,32 @@
 > `docs/08-current-state.md` and `docs/19-verification-index.md`. Keep each
 > entry short: what shipped, how it was verified, and any follow-up.
 
+## Loop 5 — Pluggable embedder seam + relevance harness (2026-12-22)
+
+- Added `async-trait` and a swappable `Embedder` trait in
+  `src/services/embeddings.rs` with `LocalEmbedder` as the default. The new
+  `Embeddings` config section reads `EMBEDDING_PROVIDER` (default `local`);
+  `src/app.rs` registers the provider as `dyn Embedder`, resolves it through
+  the search embedder callback, and builds it at boot so unknown providers
+  fail with a clear error. Tests pin `EMBEDDING_PROVIDER=local`; `.env.example`
+  documents the default.
+- Added `tests/fixtures/search_relevance.json` with 12 hand-labeled incidents
+  and 20 queries, and `tests/search_relevance.rs` (**3** tests): the relevance
+  harness measures recall@3 and MRR for keyword, semantic, and hybrid search
+  against the local baseline (keyword 0.550/0.550, semantic 0.850/0.850,
+  hybrid 0.900/0.900); a custom fake `Embedder` is swapped in with
+  `swap_as` to prove semantic search uses the provider seam and records the
+  embedded texts; an unknown provider name is rejected.
+- Verification: `cargo fmt --check`, `cargo clippy --offline --all-targets --
+  -D warnings`, `npm run types:check`, and `npm run check` passed. Full `cargo
+  test` passed **108** tests across 31 targets (105 existing + 3 new), run one
+  target at a time with linked test binaries removed afterward to respect the
+  tight disk (~0.6–1.7 GiB free). No user-visible behavior changed, so no live
+  server verification was needed.
+- Follow-up: live provider choice/credentials and hand-labeled relevance
+  evaluation with a real model remain an owner decision; next candidate is the
+  reconnect-after-deploy + SSE comparison (needs a live Stratus preview).
+
 ## Loop 4 — Framework contract tests (2026-12-22)
 
 - Added `tests/framework_contract.rs` with **7** upgrade-contract tests:

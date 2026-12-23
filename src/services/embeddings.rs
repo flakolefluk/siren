@@ -1,6 +1,34 @@
+use std::sync::Arc;
+
+use async_trait::async_trait;
 use laravel::db::Vector;
 
+use crate::config::services::Embeddings;
+
 const DIMENSIONS: usize = 1536;
+
+#[async_trait]
+pub trait Embedder: Send + Sync {
+    async fn embed(&self, texts: Vec<String>) -> laravel::Result<Vec<Vector>>;
+}
+
+pub struct LocalEmbedder;
+
+#[async_trait]
+impl Embedder for LocalEmbedder {
+    async fn embed(&self, texts: Vec<String>) -> laravel::Result<Vec<Vector>> {
+        Ok(local_embeddings(texts))
+    }
+}
+
+pub fn from_config(section: &Embeddings) -> laravel::Result<Arc<dyn Embedder>> {
+    match section.provider.trim().to_ascii_lowercase().as_str() {
+        "" | "local" => Ok(Arc::new(LocalEmbedder)),
+        other => Err(laravel::Error::msg(format!(
+            "unknown embedding provider `{other}`: set EMBEDDING_PROVIDER=local or register a provider in src/app.rs"
+        ))),
+    }
+}
 
 /// A deterministic local embedder for the Phase 0 spike.
 ///

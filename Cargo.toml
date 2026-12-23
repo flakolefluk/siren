@@ -19,6 +19,7 @@ laravel-rust = { version = "0.4", features = [
     "search",
     "opentelemetry",
 ] }
+async-trait = "0.1"
 markdown = "1"
 mimalloc = "0.1"
 sentry = { version = "0.49", features = ["tracing"] }

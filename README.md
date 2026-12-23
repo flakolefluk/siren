@@ -99,6 +99,7 @@ laravel spike:search "database latency" --hybrid
 ```
 
 The local embedder is deterministic bag-of-words, not a real model; it validates the pipeline, not relevance quality.
+`EMBEDDING_PROVIDER` defaults to `local`; the `Embedder` trait in `src/services/embeddings.rs` is a swappable provider seam, and `tests/search_relevance.rs` runs the hand-labeled fixture in `tests/fixtures/search_relevance.json` (local baseline: keyword 0.55, semantic 0.85, hybrid 0.90 recall@3). A real provider and its relevance evaluation remain pending.
 
 ## Realtime probe
 
@@ -175,7 +176,7 @@ needed, commits, updates the handoff, and stops.
 - Email defaults to the `log` mailer; configure Resend/SES for real delivery. Provider-level duplicate suppression has not been verified against Resend yet.
 - SMS defaults to `log`; Telnyx delivery is behind the `sms_notifications` feature flag.
 - Sentry error/log forwarding is enabled by setting `SENTRY_DSN` and is a no-op when unset; OTLP tracing is wired via the `opentelemetry` feature.
-- Search uses a deterministic local embedder in dev; a real provider and relevance evaluation remain pending.
+- Search keeps a deterministic local embedder by default; `EMBEDDING_PROVIDER` selects the provider seam, and a 12-incident/20-query relevance harness covers the local baseline. A real embedding provider and its relevance evaluation remain pending.
 - `laravel-rust 0.4.0` is beta; pin it and expect breaking changes.
 
 See [`docs/mvp-checklist.md`](docs/mvp-checklist.md) for MVP status and [`docs/08-current-state.md`](docs/08-current-state.md) for the next loop candidates and live environment.

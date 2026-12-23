@@ -1,0 +1,86 @@
+{
+    "incidents": [
+        {
+            "slug": "db-pool",
+            "title": "Database connection pool exhausted",
+            "summary": "Checkout API requests timed out because the primary database pool ran out of connections after a deploy."
+        },
+        {
+            "slug": "cache-stampede",
+            "title": "Cache stampede after Redis failover",
+            "summary": "Many requests hit the origin at once when cached keys expired during a Redis failover."
+        },
+        {
+            "slug": "queue-backlog",
+            "title": "Notification queue backlog",
+            "summary": "Workers fell behind and delivery jobs queued for more than an hour during a traffic spike."
+        },
+        {
+            "slug": "dns-outage",
+            "title": "DNS resolution failures for status page",
+            "summary": "The public status page was unreachable because DNS resolution returned stale records."
+        },
+        {
+            "slug": "tls-renewal",
+            "title": "Expired TLS certificate on public edge",
+            "summary": "HTTPS requests failed after the edge certificate expired because automatic renewal did not run."
+        },
+        {
+            "slug": "memory-leak",
+            "title": "Worker memory leak under load",
+            "summary": "The background worker ran out of memory and restarted repeatedly while processing large payloads."
+        },
+        {
+            "slug": "disk-full",
+            "title": "Disk full on build server",
+            "summary": "CI builds failed after logs filled the local disk and left no free space."
+        },
+        {
+            "slug": "webhook-retry",
+            "title": "Duplicate webhook deliveries",
+            "summary": "The payment webhook was retried after a timeout and delivered the same event twice."
+        },
+        {
+            "slug": "rate-limit",
+            "title": "API rate limit false positives",
+            "summary": "Legitimate clients received 429 responses after a proxy change bucketed requests incorrectly."
+        },
+        {
+            "slug": "search-stale",
+            "title": "Stale search results after index rebuild",
+            "summary": "Search returned outdated incidents after the index rebuild finished before deletes were applied."
+        },
+        {
+            "slug": "sms-delay",
+            "title": "SMS notifications delayed",
+            "summary": "Subscribers received SMS alerts late because the carrier gateway throttled batched messages."
+        },
+        {
+            "slug": "auth-loop",
+            "title": "Login redirect loop",
+            "summary": "Users could not sign in because the session cookie was rejected and redirected back to the login page."
+        }
+    ],
+    "queries": [
+        { "query": "database connections exhausted", "relevant": ["db-pool"] },
+        { "query": "requests timing out during checkout", "relevant": ["db-pool"] },
+        { "query": "redis failover triggered traffic spike", "relevant": ["cache-stampede"] },
+        { "query": "cached keys expired all at once", "relevant": ["cache-stampede"] },
+        { "query": "workers fell behind notification jobs", "relevant": ["queue-backlog"] },
+        { "query": "delayed email or SMS alerts", "relevant": ["sms-delay"] },
+        { "query": "public page unreachable stale DNS", "relevant": ["dns-outage"] },
+        { "query": "certificate expired HTTPS failure", "relevant": ["tls-renewal"] },
+        { "query": "worker restarts out of memory", "relevant": ["memory-leak"] },
+        { "query": "CI build failed no disk space", "relevant": ["disk-full"] },
+        { "query": "webhook delivered event twice", "relevant": ["webhook-retry"] },
+        { "query": "clients getting 429 responses", "relevant": ["rate-limit"] },
+        { "query": "outdated search results after index rebuild", "relevant": ["search-stale"] },
+        { "query": "carrier throttled SMS messages", "relevant": ["sms-delay"] },
+        { "query": "redirected back to login page", "relevant": ["auth-loop"] },
+        { "query": "connection pool saturation after deploy", "relevant": ["db-pool"] },
+        { "query": "edge certificate renewal failed", "relevant": ["tls-renewal"] },
+        { "query": "background worker large payloads", "relevant": ["memory-leak"] },
+        { "query": "notification delivery backlog traffic spike", "relevant": ["queue-backlog"] },
+        { "query": "session cookie rejected sign in", "relevant": ["auth-loop"] }
+    ]
+}

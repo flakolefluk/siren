@@ -5,11 +5,11 @@ use sentry_sdk::integrations::tracing::{ErrorLayer, LogLayer, SpanLayer};
 use tracing_subscriber::Layer;
 use tracing_subscriber::filter::LevelFilter;
 
-use crate::config::services::{Sentry, Sms};
+use crate::config::services::{Embeddings, Sentry, Sms};
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
 use crate::models::User;
 use crate::routes;
-use crate::services::embeddings;
+use crate::services::embeddings::{self, Embedder};
 use crate::services::sentry::{self, SentryGuard};
 use crate::services::sms::SmsSender;
 
@@ -28,8 +28,17 @@ pub fn configure() -> ApplicationBuilder {
             }
         })
         .with_services(|app| {
-            app.search()
-                .embed_with(|texts: Vec<String>| async move { Ok(embeddings::local_embeddings(texts)) });
+            app.singleton_as(async |app| {
+                let section = app.config().section::<Embeddings>();
+
+                embeddings::from_config(section)
+            });
+
+            app.search().embed_with(|texts: Vec<String>| async move {
+                let embedder = laravel::resolve::<dyn Embedder>().await?;
+
+                embedder.embed(texts).await
+            });
 
             app.singleton(async |app| {
                 let section = app.config().section::<Sms>();
@@ -45,6 +54,8 @@ pub fn configure() -> ApplicationBuilder {
         })
         .booted(|app| async move {
             app.resolve::<SentryGuard>().await?;
+            app.resolve::<dyn Embedder>().await?;
+
             Ok(())
         })
         .with_auth(|auth, _| {
