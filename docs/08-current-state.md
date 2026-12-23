@@ -47,18 +47,22 @@
 > 7-day expiry 2026-12-30, never commit): keyword recall@3/MRR 0.55/0.55,
 > semantic 1.00/1.00, hybrid 1.00/1.00; ~0.6 s/query live embedding latency;
 > billing source `go`. New provider/command is local main only, not yet on
-> Stratus production. Local disk is very tight (~0.9 GiB free).
+> Stratus production. Local disk `/` ~2.9 GiB free after cleanup (tight).
 > **Loop 11 (2026-12-23):** Siren now overrides the `resend` mail driver with
 > `src/services/resend.rs`, using the message's `Idempotency-Key` header
 > (`delivery:<id>`) as the HTTP idempotency key on `POST /emails` and filtering
 > it from email headers; falls back to `email.id()`, rejects attachments.
 > Mocked retry test proves 500 → retry sends the same key and delivery stays
-> Pending until success. Live Resend duplicate suppression still needs a
-> verified domain + API key.
+> Pending until success. **Live verified** with temporary Resend domain
+> `laniapps.com` (sender `no-reply@laniapps.com`, only recipient
+> `flakolefluk@gmail.com`): ran the same delivery twice (reset to Pending
+> between; same idempotency key); Resend API listed exactly **1 delivered
+> email**, so the retry was suppressed. Temporary test removed; local rows
+> rolled back; key files remain at `~/.config/siren/` (temporary).
 > **Next candidate:** none unblocked — remaining work needs credentials
-> (Resend domain/key for live retry check, SQS choice/creds) or is deferred
-> post-MVP scale hardening (100k search, sustained 1k/5k RPS on a dedicated
-> host). No in-flight work.
+> (SQS comparison) or is deferred post-MVP scale hardening (100k search,
+> sustained 1k/5k RPS on a dedicated host) / post-beta backlog. No in-flight
+> work.
 
 ## Resume checklist
 
@@ -239,15 +243,17 @@ Order:
    Re-run on a Stratus bench env after the next deploy for Stratus-hosted
    numbers.
 3. **Credential-gated / owner decisions:**
-   - Resend provider-level duplicate suppression (verified domain + API key).
-     Code fixed in loop 11: `src/services/resend.rs` overrides the built-in
-     `resend` driver, sends the message's `Idempotency-Key` header
-     (`delivery:<id>`) as the HTTP `Idempotency-Key` on `POST /emails`, and
-     filters it out of email headers (falls back to `email.id()`, rejects
-     attachments). Mocked retry test passes. Remaining: verified Resend
-     domain + API key (set `MAIL_MAILER=resend`, `RESEND_API_KEY`,
-     `MAIL_FROM_ADDRESS` on a throwaway Stratus env), trigger a retry/duplicate
-     delivery and confirm one provider send; record evidence.
+   - **Done (loop 11): Resend provider-level duplicate suppression.**
+     `src/services/resend.rs` overrides the built-in `resend` driver, sends
+     the message's `Idempotency-Key` header (`delivery:<id>`) as the HTTP
+     `Idempotency-Key` on `POST /emails`, filters it from email headers, falls
+     back to `email.id()`, and rejects attachments. Mocked retry test passes;
+     live verified with temporary `laniapps.com` sender
+     `no-reply@laniapps.com` to `flakolefluk@gmail.com`: two attempts with the
+     same delivery key produced exactly **1 delivered Resend email**
+     (`id 01a2a530-32ed-7a0c-af37-e55cfef9ca3f`). No other recipients; Stratus
+     production untouched. Key remains at
+     `~/.config/siren/resend-api-key` (temporary; remove/revoke when done).
    - SQS comparison: provide AWS/SQS credentials. Stratus v0.4 queue workers
      support `backend = sqs` via `queue-create --backend sqs --queue-url ...
      --region ... --access-key-id ... --secret-access-key ...`; it attaches to
@@ -269,14 +275,12 @@ acceptance evidence.
 Unblocked, pick one per loop:
 
 - None currently unblocked. Modest Stratus validation (loop 9), live OpenCode
-  Go relevance evaluation (loop 10), and the stable Resend idempotency-key
-  code fix (loop 11) are complete; remaining checks need credentials or are
-  deferred scale hardening.
+  Go relevance evaluation (loop 10), and live-verified Resend duplicate
+  suppression (loop 11) are complete; remaining checks need credentials or
+  are deferred scale hardening.
 
 Blocked / needs decision or external credentials:
 
-- Resend live duplicate-suppression verification (verified domain + API key;
-  the Siren stable HTTP idempotency-key fix is done and mocked-tested).
 - SQS comparison (AWS/SQS credentials or drop in favor of Stratus Valkey
   queue fan-out evidence from loop 9).
 - Optional scale hardening: 100k incident search and sustained 1k/5k RPS on a

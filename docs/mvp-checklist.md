@@ -44,7 +44,7 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 - [x] Double opt-in and signed unsubscribe
 - [x] Per-service subscriptions and fan-out filtering
 - [x] Email delivery (log default; Resend by setting MAIL_MAILER=resend)
-- [x] Stable Resend idempotency key across delivery retries (Siren Resend transport uses `delivery:<id>` as HTTP `Idempotency-Key`; mocked retry test passes — live provider verification pending domain + API key, loop 11)
+- [x] Stable Resend idempotency key across delivery retries (Siren Resend transport uses `delivery:<id>` as HTTP `Idempotency-Key`; mocked retry test + live Resend verification on temporary `laniapps.com`: 2 attempts → exactly 1 delivered email to `flakolefluk@gmail.com`, loop 11)
 - [x] SMS through Telnyx behind a feature flag (log/fake default)
 - [x] Delivery log in the responder console
 - [x] Stratus managed queue validation: 10k fan-out on managed Valkey queue (concurrency 4), 10,003 deliveries sent, 0 failed/duplicates, 16.64 s publish-to-last-sent (loop 9; SQS/Resend checks still credential-gated)

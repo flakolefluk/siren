@@ -25,9 +25,28 @@
   the JSON `headers`, and the delivery becomes `Sent`. Existing
   `tests/delivery_idempotency.rs` — 1 passed. `cargo fmt --check`;
   `cargo clippy --all-targets -- -D warnings`.
-- Follow-up: live provider-level duplicate suppression still needs a verified
-  Resend domain + API key; run the retry/duplicate check on a throwaway Stratus
-  env and record evidence. Full suite not re-run due tight local disk.
+- **Live provider verification (2026-12-23, temporary Resend domain
+  `laniapps.com`, sender `no-reply@laniapps.com`, recipient only
+  `flakolefluk@gmail.com`):** Resend API confirmed `laniapps.com` verified
+  (`sending: enabled`, `us-east-1`). A temporary integration test (not
+  committed; removed afterward) configured `MAIL_MAILER=resend`,
+  `RESEND_API_KEY` from `~/.config/siren/resend-api-key`,
+  `MAIL_FROM_ADDRESS=no-reply@laniapps.com`, `MAIL_FROM_NAME=Siren`; it seeded
+  one subscriber (`flakolefluk@gmail.com`), one subscription, one update and
+  one pending delivery, ran `DeliverNotification` (succeeded, status Sent),
+  reset the delivery to Pending, and ran the same delivery job again (same
+  `delivery:<id>` idempotency key; succeeded, status Sent). `GET
+  https://api.resend.com/emails` afterward returned **exactly 1 email**
+  (`id 01a2a530-32ed-7a0c-af37-e55cfef9ca3f`, to
+  `flakolefluk@gmail.com`, from `Siren <no-reply@laniapps.com>`, subject
+  `Siren Resend live verification: Identified`, `last_event: delivered`), so
+  Resend suppressed the retry and Siren's stable HTTP key works live. Local DB
+  rows rolled back; temporary test deleted; no other recipients; Stratus
+  production untouched. Key file remains at
+  `~/.config/siren/resend-api-key` for now (temporary).
+- Follow-up: live Resend verification complete; remaining credential item is
+  SQS comparison (AWS creds or drop), plus deferred scale hardening and
+  post-beta backlog. Full suite not re-run due tight local disk.
 
 ## Loop 10 — OpenCode Go embeddings + live relevance evaluation (2026-12-23)
 
