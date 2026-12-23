@@ -196,12 +196,19 @@ Order:
        Loop 9 and below. Optional later: a `spike:*` p50/p95 latency and
        delivery-summary command (currently `spike:search` prints one query
        duration and deliveries are read from the console/DB).
-2. **Real embedding provider** (unblocked code work; provider/model choice +
-   API key still an owner decision): implement e.g. OpenAI
-   `text-embedding-3-small` (1536 dims, matching the pgvector schema) behind
-   the `Embedder` seam in `src/services/embeddings.rs`, add a deployed
-   command/harness entry point, and run `tests/fixtures/search_relevance.json`
-   on Stratus.
+2. **Real embedding provider** (provider chosen 2026-12-23: **OpenCode Go**
+   OpenAI-compatible embeddings at
+   `https://opencode.ai/inference/go/openai/v1/embeddings`, model
+   **`text-embedding-3-small`** — 1536 dims, matching the pgvector schema,
+   $0.02/M input tokens; **not** DeepSeek V4.1 Flash, which is chat-only).
+   Embedding models are billed at list/pay-as-you-go on the Go key (not
+   included in the Go coding quota), so the key needs an active Go
+   subscription/limit. Pending: API key; implement the provider behind the
+   `Embedder` seam in `src/services/embeddings.rs` (e.g.
+   `EMBEDDING_PROVIDER=opencode-go`, `OPENCODE_API_KEY`, configurable model/
+   base URL, batching/retries), add a deployed command/harness entry point
+   for `tests/fixtures/search_relevance.json` (fixture embedded or moved so
+   it is runtime-available), and run it on Stratus.
 3. **Credential-gated / owner decisions:**
    - Resend provider-level duplicate suppression (verified domain + API key).
      Caveat found 2026-12-23: `DeliverNotification`'s
