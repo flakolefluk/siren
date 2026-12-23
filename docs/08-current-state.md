@@ -201,9 +201,14 @@ Order:
    `https://opencode.ai/inference/go/openai/v1/embeddings`, model
    **`text-embedding-3-small`** — 1536 dims, matching the pgvector schema,
    $0.02/M input tokens; **not** DeepSeek V4.1 Flash, which is chat-only).
-   Embedding models are billed at list/pay-as-you-go on the Go key (not
-   included in the Go coding quota), so the key needs an active Go
-   subscription/limit. Pending: API key; implement the provider behind the
+   Per official Go docs (`https://opencode.ai/docs/console/go#embedding-models`
+   and `#usage-limits`): call embeddings with your Go key; embedding/decision
+   models come at list price with no Go discount and their monthly limit
+   matches the plan price ($10 on Go, $40 on Go Plus, $15/member on Go Teams)
+   — covered by the subscription within that limit; `Use balance` is only an
+   optional fallback past limits. At $0.02/M tokens, $10 covers 500M tokens,
+   so Siren's fixture/reindex usage is negligible. Pending: API key;
+   implement the provider behind the
    `Embedder` seam in `src/services/embeddings.rs` (e.g.
    `EMBEDDING_PROVIDER=opencode-go`, `OPENCODE_API_KEY`, configurable model/
    base URL, batching/retries), add a deployed command/harness entry point
