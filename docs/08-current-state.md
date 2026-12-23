@@ -161,6 +161,23 @@ Order:
        1k/5k RPS to a dedicated host as post-MVP scale hardening.
      - Cold Siren Rust build on a CX23 takes ~17 min with swap (warm ~2 min);
        use a prebuilt image or warm cache where possible.
+     - **Chosen 2026-12-23: reuse `stratus-acceptance`** with a throwaway
+       environment on app `siren` (e.g. `bench`) deployed from the existing
+       prebuilt image
+       `stratus-registry.stratus-system.svc.cluster.local:5000/siren:manual-28`
+       (commit `2343833`; no rebuild), plus throwaway managed Postgres
+       (`vector` extension, 2 GB), Valkey/cache and queue. Run `db:seed` via
+       `env-run`, keep runs short/off-peak (2 vCPU shared with production),
+       set per-environment `--rate-limit-per-second/--rate-limit-burst` for
+       the load test, and delete the bench env/resources afterwards. No Siren
+       code change is required: `spike:seed-incidents`, `search:import`,
+       `spike:search`, `spike:seed-subscribers`, `incidents:declare`,
+       `incidents:update`, `queue:work --concurrency=4|8` and `db:seed` are all
+       in that image. Optional later: a `spike:*` p50/p95 latency and
+       delivery-summary command (currently `spike:search` prints one query
+       duration and deliveries are read from the console/DB). The local main
+       commits after `2343833` (loops 3–8) are not in the prod image; they are
+       not needed for these modest tests.
 2. **Real embedding provider** (unblocked code work; provider/model choice +
    API key still an owner decision): implement e.g. OpenAI
    `text-embedding-3-small` (1536 dims, matching the pgvector schema) behind
