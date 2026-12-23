@@ -1,3 +1,4 @@
+use app::actions;
 use app::models::{Incident, IncidentStatus, Service, Team};
 use laravel::testing::prelude::*;
 
@@ -135,11 +136,36 @@ async fn explicit_team_paths_remain_available_beside_the_root(app: Application) 
 async fn the_public_page_has_an_sse_fallback(app: Application) -> laravel::Result<()> {
     let team = Team::factory().create().await?;
 
-    app.get(format!("/{}/events?once=1", team.slug))
-        .await
-        .assert_ok()
-        .assert_see("update")
-        .assert_see("version");
+    let page = app.get(format!("/{}", team.slug)).await;
+    page.assert_ok()
+        .assert_see(&format!("data-status-version=\"{}\"", team.id))
+        .assert_see("new EventSource(");
+    let events = app.get(format!("/{}/events?once=1", team.slug)).await;
+    events.assert_ok().assert_see("update").assert_see("version");
+    assert!(
+        events.text().contains(&format!("\"version\":\"{}\"", team.id)),
+        "the stream should start with the page's current version"
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_sse_stream_reports_a_new_version_after_an_incident_update(app: Application) -> laravel::Result<()> {
+    let team = Team::factory().create().await?;
+    let incident = Incident::factory().for_team(team.id).create().await?;
+
+    let before = app.get(format!("/{}/events?once=1", team.slug)).await;
+    before.assert_ok();
+    let before = before.text();
+
+    app.travel(1.minutes());
+    actions::incidents::publish_update(incident, IncidentStatus::Identified, "We found the cause.".to_owned()).await?;
+
+    let after = app.get(format!("/{}/events?once=1", team.slug)).await;
+    after.assert_ok();
+    let after = after.text();
+    assert_ne!(before, after, "an incident update should change the SSE version");
 
     Ok(())
 }

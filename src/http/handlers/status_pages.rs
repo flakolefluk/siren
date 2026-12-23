@@ -274,10 +274,9 @@ pub async fn events(team: Team, Query(query): Query<EventsQuery>) -> EventStream
 
     EventStream::channel(async move |sender| {
         let mut version = build_snapshot(team_id).await?.version;
+        sender.send(Json(json!({ "version": version }))).await?;
 
         if once {
-            sender.send(Json(json!({ "version": version }))).await?;
-
             return Ok(());
         }
 
