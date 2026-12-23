@@ -110,7 +110,7 @@ REVERB_CHANNEL=status-page.1 node scripts/reverb-probe.mjs
 # publish an update from the console or API; the client prints IncidentUpdated
 ```
 
-Reverb is local-only in dev; production uses Stratus-managed Reverb. Browser live props read `window.__SIREN_REVERB__` injected from the runtime `REVERB_*` env, so works even though Stratus builds do not receive `VITE_REVERB_*` at build time. The public SSE `/events` stream works directly/local, but the Stratus gateway buffers long-lived responses (see `docs/07-verification-log.md` loop 6). See [`docs/operations.md`](docs/operations.md).
+Reverb is local-only in dev; production uses Stratus-managed Reverb. Browser live props read `window.__SIREN_REVERB__` injected from the runtime `REVERB_*` env, so works even though Stratus builds do not receive `VITE_REVERB_*` at build time. The public SSE `/events` stream works directly/local, but the Stratus gateway buffers long-lived responses, so the public page falls back to polling `/status-version` every 15 seconds when SSE does not open within 5 seconds (see `docs/07-verification-log.md` loops 6–7). See [`docs/operations.md`](docs/operations.md).
 
 1k connection load probe:
 

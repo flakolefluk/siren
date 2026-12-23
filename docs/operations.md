@@ -23,7 +23,7 @@ The application ships as one Rust binary plus the frontend build and runtime dir
 5. Run `./siren reverb:start` only when self-hosting WebSockets. Production normally uses managed Reverb.
 6. Terminate TLS at a reverse proxy and forward to the port in `SERVER_PORT` (default `8000`). Point the load balancer health check at `/up`.
 
-The Inertia root view injects `window.__SIREN_REVERB__` from `REVERB_APP_KEY`, `REVERB_HOST`, `REVERB_PORT`, and `REVERB_SCHEME`, so browser live props use the deployment's Reverb without a build-time `VITE_REVERB_*` rebuild. The public SSE `/events` stream is a fallback for direct/self-hosted deployments; the Stratus gateway buffers long-lived responses (see `docs/07-verification-log.md` loop 6).
+The Inertia root view injects `window.__SIREN_REVERB__` from `REVERB_APP_KEY`, `REVERB_HOST`, `REVERB_PORT`, and `REVERB_SCHEME`, so browser live props use the deployment's Reverb without a build-time `VITE_REVERB_*` rebuild. The public page uses SSE `/events` for direct/self-hosted deployments; when SSE does not open within 5 seconds (the Stratus gateway buffers long-lived responses), it switches to polling the no-store JSON `/status-version` endpoint every 15 seconds (see `docs/07-verification-log.md` loops 6–7).
 
 Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, `APP_KEY`, `DATABASE_URL`, and the mail/SMS/S3 credentials for the environment. Never reuse a local `APP_KEY` in production. `EMBEDDING_PROVIDER` defaults to `local` (deterministic local embedder); changing it requires registering that provider in `src/app.rs`.
 

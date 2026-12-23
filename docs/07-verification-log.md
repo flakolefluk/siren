@@ -4,6 +4,41 @@
 > `docs/08-current-state.md` and `docs/19-verification-index.md`. Keep each
 > entry short: what shipped, how it was verified, and any follow-up.
 
+## Loop 7 — Status page polling fallback for buffered SSE gateways (2026-12-22)
+
+- Added lightweight JSON status-version endpoints at `/status-version` and
+  `/{team}/status-version` returning `{ "version": "<snapshot version>" }` with
+  `cache-control: no-store`, reusing the cached status snapshot so polling
+  stays cheap and matches the page's embedded `data-status-version`.
+- The public status page now embeds `data-status-version-url`; its client
+  script closes `EventSource` and starts polling `/status-version` every 15
+  seconds when SSE has not opened within 5 seconds or is permanently closed,
+  and also falls back when `EventSource` is unavailable. Direct SSE reconnect
+  behavior is unchanged.
+- Tests: added endpoint/version-change/404 coverage in `tests/status_page.rs`
+  and route-list contract entries in `tests/framework_contract.rs`; full suite
+  **111** tests across 31 targets.
+- Verification: `cargo fmt --check`, `cargo clippy --offline --all-targets --
+  -D warnings`, `npm run types:check`, and `npm run check` passed. Tests ran
+  one target at a time with `CARGO_PROFILE_TEST_DEBUG=0
+  CARGO_PROFILE_TEST_STRIP=symbols` and linked test binaries removed after
+  each target to respect tight disk (~0.9 GiB free).
+- Local live server (`127.0.0.1:8018`): `/up` 200, `/` 200 with matching
+  `data-status-version` and `data-status-version-url="/status-version"`,
+  `/status-version` 200 JSON with `cache-control: no-store`, `/events?once=1`
+  200.
+- Stratus preview (PR #7, `https://pr-7.apps.49-12-105-22.sslip.io`, commit
+  `6509ab3`): `/up` 200, `/` 200 with poll JS and
+  `data-status-version-url="/status-version"`, `/status-version` 200 JSON
+  matching the page version with `cache-control: no-store`, `/events?once=1`
+  200 in 0.71s, long-lived `GET /events` still buffered by the gateway (**0
+  bytes over 8 s**), `/api/version` → `{"laravel":"0.4.0"}`, and CI (Rust +
+  Frontend) passed. Reverb code/config was unchanged from loop 6 (which
+  verified managed Reverb connect/subscribe); production still serves the old
+  deployment and returns 404 for `/status-version`. Closed PR #7 and deleted
+  the branch; Stratus removed the preview (`/up` 404). Follow-up: public SSE
+  catch-up browser harness is the next unblocked candidate.
+
 ## Loop 6 — SSE reconnect catch-up + runtime Reverb config (2026-12-22)
 
 - Public status pages now embed `data-status-version`; the `/events` SSE stream
