@@ -1,102 +1,29 @@
-use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use app::config::services::Embeddings;
 use app::models::{Incident, Team};
 use app::services::embeddings::{self, Embedder};
+use app::services::relevance::{self, Mode};
 use async_trait::async_trait;
 use laravel::db::Vector;
+use laravel::http::client::{self, Request};
 use laravel::testing::prelude::*;
-use serde::Deserialize;
+use serde_json::json;
 
-const FIXTURE: &str = include_str!("fixtures/search_relevance.json");
-
-#[derive(Deserialize)]
-struct RelevanceFixture {
-    incidents: Vec<FixtureIncident>,
-    queries: Vec<FixtureQuery>,
-}
-
-#[derive(Deserialize)]
-struct FixtureIncident {
-    slug: String,
-    title: String,
-    summary: String,
-}
-
-#[derive(Deserialize)]
-struct FixtureQuery {
-    query: String,
-    relevant: Vec<String>,
-}
-
-#[derive(Clone, Copy)]
-enum Mode {
-    Keyword,
-    Semantic,
-    Hybrid,
-}
-
-struct Metrics {
-    recall_at_3: f64,
-    mrr: f64,
-}
-
-async fn seed_fixture(team_id: i64) -> laravel::Result<(RelevanceFixture, HashMap<String, i64>)> {
-    let fixture: RelevanceFixture = serde_json::from_str(FIXTURE)?;
-    let mut ids = HashMap::new();
-
-    for document in &fixture.incidents {
-        let title = document.title.clone();
-        let summary = document.summary.clone();
-        let incident = Incident::factory()
-            .for_team(team_id)
-            .state(move |incident, _| incident.title(title.clone()).summary(summary.clone()))
-            .create()
-            .await?;
-        ids.insert(document.slug.clone(), incident.id);
+fn opencode_settings() -> Embeddings {
+    Embeddings {
+        provider: "opencode-go".to_owned(),
+        base_url: "https://opencode.ai/inference/go/openai/v1".to_owned(),
+        model: "text-embedding-3-small".to_owned(),
+        api_key: Some("test-key".to_owned()),
     }
-
-    Ok((fixture, ids))
-}
-
-async fn evaluate(mode: Mode, fixture: &RelevanceFixture, ids: &HashMap<String, i64>) -> laravel::Result<Metrics> {
-    let mut total_recall = 0.0;
-    let mut total_reciprocal_rank = 0.0;
-
-    for case in &fixture.queries {
-        let query = Incident::search(case.query.as_str());
-        let results = match mode {
-            Mode::Keyword => query.limit(3).get().await?,
-            Mode::Semantic => query.semantic().limit(3).get().await?,
-            Mode::Hybrid => query.hybrid().limit(3).get().await?,
-        };
-
-        let relevant: Vec<i64> = case.relevant.iter().filter_map(|slug| ids.get(slug).copied()).collect();
-        let found = results
-            .iter()
-            .filter(|incident| relevant.contains(&incident.id))
-            .count();
-        total_recall += found as f64 / relevant.len() as f64;
-        total_reciprocal_rank += results
-            .iter()
-            .position(|incident| relevant.contains(&incident.id))
-            .map(|position| 1.0 / (position + 1) as f64)
-            .unwrap_or(0.0);
-    }
-
-    let count = fixture.queries.len() as f64;
-
-    Ok(Metrics {
-        recall_at_3: total_recall / count,
-        mrr: total_reciprocal_rank / count,
-    })
 }
 
 #[test]
 fn an_unknown_embedding_provider_is_rejected() {
     let section = Embeddings {
         provider: "not-a-provider".to_owned(),
+        ..opencode_settings()
     };
 
     match embeddings::from_config(&section) {
@@ -105,14 +32,105 @@ fn an_unknown_embedding_provider_is_rejected() {
     }
 }
 
+#[test]
+fn opencode_go_requires_an_api_key() {
+    let section = Embeddings {
+        api_key: None,
+        ..opencode_settings()
+    };
+
+    match embeddings::from_config(&section) {
+        Ok(_) => panic!("opencode-go accepted a missing api key"),
+        Err(error) => assert!(error.to_string().contains("OPENCODE_API_KEY")),
+    }
+}
+
+#[laravel::test]
+async fn opencode_go_embeddings_send_the_request_and_parse_vectors(_app: Application) -> laravel::Result<()> {
+    let http = client::fake().with("opencode.ai/*", |request: &Request| {
+        let inputs = request.data()["input"].as_array().cloned().unwrap_or_default();
+        let data: Vec<_> = inputs
+            .iter()
+            .enumerate()
+            .map(|(index, _)| json!({ "index": index, "embedding": vec![0.5_f32; 1536] }))
+            .collect();
+
+        json!({ "data": data })
+    });
+
+    let embedder = embeddings::from_config(&opencode_settings())?;
+    let vectors = embedder
+        .embed(vec!["first incident".to_owned(), "second incident".to_owned()])
+        .await?;
+
+    assert_eq!(vectors.len(), 2);
+    assert_eq!(vectors[0].len(), 1536);
+    assert_eq!(vectors[0][0], 0.5);
+    assert_eq!(vectors[1][0], 0.5);
+    http.assert_sent(|request| {
+        request.method() == laravel::http::Method::POST
+            && request.url() == "https://opencode.ai/inference/go/openai/v1/embeddings"
+            && request.has_header("authorization", "Bearer test-key")
+            && request.data()["model"] == "text-embedding-3-small"
+            && request.data()["dimensions"] == 1536
+            && request.data()["input"]
+                .as_array()
+                .is_some_and(|inputs| inputs.len() == 2)
+    });
+    http.assert_sent_count(1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn opencode_go_embeddings_are_batched(_app: Application) -> laravel::Result<()> {
+    let http = client::fake().with("opencode.ai/*", |request: &Request| {
+        let inputs = request.data()["input"].as_array().cloned().unwrap_or_default();
+        let data: Vec<_> = inputs
+            .iter()
+            .enumerate()
+            .map(|(index, _)| json!({ "index": index, "embedding": vec![0.0_f32; 1536] }))
+            .collect();
+
+        json!({ "data": data })
+    });
+
+    let embedder = embeddings::from_config(&opencode_settings())?;
+    let texts: Vec<String> = (0..65).map(|index| format!("incident {index}")).collect();
+    let vectors = embedder.embed(texts).await?;
+
+    assert_eq!(vectors.len(), 65);
+    http.assert_sent_count(2);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn opencode_go_rejects_wrong_dimensions(_app: Application) -> laravel::Result<()> {
+    let _http = client::fake().with(
+        "opencode.ai/*",
+        json!({ "data": [{ "index": 0, "embedding": [0.1_f32, 0.2_f32] }] }),
+    );
+
+    let embedder = embeddings::from_config(&opencode_settings())?;
+    let error = embedder
+        .embed(vec!["incident".to_owned()])
+        .await
+        .expect_err("wrong dimensions were accepted");
+
+    assert!(error.to_string().contains("dimensions"));
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn the_hand_labeled_relevance_fixture_evaluates_local_search(_app: Application) -> laravel::Result<()> {
     let team = Team::factory().create().await?;
-    let (fixture, ids) = seed_fixture(team.id).await?;
+    let (fixture, ids) = relevance::seed_fixture(team.id).await?;
 
-    let keyword = evaluate(Mode::Keyword, &fixture, &ids).await?;
-    let semantic = evaluate(Mode::Semantic, &fixture, &ids).await?;
-    let hybrid = evaluate(Mode::Hybrid, &fixture, &ids).await?;
+    let keyword = relevance::evaluate(Mode::Keyword, &fixture, &ids).await?;
+    let semantic = relevance::evaluate(Mode::Semantic, &fixture, &ids).await?;
+    let hybrid = relevance::evaluate(Mode::Hybrid, &fixture, &ids).await?;
 
     println!(
         "keyword recall@3={:.3} mrr={:.3}; semantic recall@3={:.3} mrr={:.3}; hybrid recall@3={:.3} mrr={:.3}",

@@ -96,10 +96,11 @@ laravel search:import Incident
 laravel spike:search "database latency"
 laravel spike:search "database latency" --semantic
 laravel spike:search "database latency" --hybrid
+laravel spike:search-relevance --team siren
 ```
 
 The local embedder is deterministic bag-of-words, not a real model; it validates the pipeline, not relevance quality.
-`EMBEDDING_PROVIDER` defaults to `local`; the `Embedder` trait in `src/services/embeddings.rs` is a swappable provider seam, and `tests/search_relevance.rs` runs the hand-labeled fixture in `tests/fixtures/search_relevance.json` (local baseline: keyword 0.55, semantic 0.85, hybrid 0.90 recall@3). A real provider and its relevance evaluation remain pending.
+`EMBEDDING_PROVIDER` defaults to `local`; set `EMBEDDING_PROVIDER=opencode-go` with `OPENCODE_API_KEY` to use OpenCode Go's OpenAI-compatible embeddings (`EMBEDDING_BASE_URL`, `EMBEDDING_MODEL` default to `https://opencode.ai/inference/go/openai/v1` and `text-embedding-3-small`, 1536 dims). `tests/search_relevance.rs` runs the hand-labeled fixture in `tests/fixtures/search_relevance.json` (local baseline: keyword 0.55, semantic 0.85, hybrid 0.90 recall@3); `spike:search-relevance` runs the same fixture in a seeded team (and removes its fixture incidents) for live provider evaluation. Live OpenCode Go run (2026-12-23): keyword 0.55, semantic 1.00, hybrid 1.00 recall@3 / MRR.
 
 ## Realtime probe
 
@@ -185,7 +186,7 @@ needed, commits, updates the handoff, and stops.
 - Email defaults to the `log` mailer; configure Resend/SES for real delivery. Provider-level duplicate suppression has not been verified against Resend yet.
 - SMS defaults to `log`; Telnyx delivery is behind the `sms_notifications` feature flag.
 - Sentry error/log forwarding is enabled by setting `SENTRY_DSN` and is a no-op when unset; OTLP tracing is wired via the `opentelemetry` feature.
-- Search keeps a deterministic local embedder by default; `EMBEDDING_PROVIDER` selects the provider seam, and a 12-incident/20-query relevance harness covers the local baseline. A real embedding provider and its relevance evaluation remain pending.
+- Search keeps a deterministic local embedder by default; `EMBEDDING_PROVIDER=opencode-go` uses OpenCode Go `text-embedding-3-small` via `OPENCODE_API_KEY`. The 12-incident/20-query relevance harness runs in tests and via `spike:search-relevance` (live OpenCode Go: keyword 0.55, semantic 1.00, hybrid 1.00 recall@3); real query embeddings add external API latency (~0.6 s/query from local dev).
 - `laravel-rust 0.4.0` is beta; pin it and expect breaking changes.
 
 See [`docs/mvp-checklist.md`](docs/mvp-checklist.md) for MVP status and [`docs/08-current-state.md`](docs/08-current-state.md) for the next loop candidates and live environment.

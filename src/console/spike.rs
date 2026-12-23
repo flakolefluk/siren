@@ -1,7 +1,11 @@
+use std::time::Instant;
+
 use laravel::console::{Console, command};
 use laravel::db::{self, values};
 
+use crate::config::services::Embeddings;
 use crate::models::{Incident, Subscriber, Subscription, Team};
+use crate::services::relevance::{self, Mode};
 
 #[command("spike:seed-subscribers")]
 pub async fn seed_subscribers(
@@ -154,6 +158,57 @@ pub async fn search(
 
     for incident in results {
         console.info(format!("#{} {}", incident.id, incident.title));
+    }
+
+    Ok(())
+}
+
+#[command("spike:search-relevance")]
+pub async fn search_relevance(
+    /// The team slug to seed the fixture incidents into.
+    #[arg(long, default_value = "siren")]
+    team: String,
+    /// Keep the seeded fixture incidents after evaluation.
+    #[arg(long)]
+    keep: bool,
+    console: &mut Console,
+) -> laravel::Result<()> {
+    let Some(team) = Team::query().filter(Team::slug.eq(team.as_str())).first().await? else {
+        return Err(laravel::Error::msg(format!("team `{team}` not found")));
+    };
+
+    let settings = laravel::config().section::<Embeddings>().clone();
+    let started = Instant::now();
+    let (fixture, ids) = relevance::seed_fixture(team.id).await?;
+
+    console.line(format!(
+        "fixture incidents={} queries={} provider={} model={} seed_ms={}",
+        fixture.incidents.len(),
+        fixture.queries.len(),
+        settings.provider,
+        settings.model,
+        started.elapsed().as_millis()
+    ));
+
+    for mode in [Mode::Keyword, Mode::Semantic, Mode::Hybrid] {
+        let started = Instant::now();
+        let metrics = relevance::evaluate(mode, &fixture, &ids).await?;
+
+        console.line(format!(
+            "{} recall@3={:.3} mrr={:.3} elapsed_ms={}",
+            mode.label(),
+            metrics.recall_at_3,
+            metrics.mrr,
+            started.elapsed().as_millis()
+        ));
+    }
+
+    if !keep {
+        let incident_ids: Vec<i64> = ids.values().copied().collect();
+        Incident::query()
+            .filter(Incident::id.is_in(&incident_ids))
+            .delete()
+            .await?;
     }
 
     Ok(())

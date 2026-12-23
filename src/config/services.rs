@@ -10,9 +10,18 @@ pub struct Sentry {
 
 #[derive(Debug, Clone, Section)]
 pub struct Embeddings {
-    /// `local` (default) or a provider registered in `src/app.rs`.
+    /// `local` (default) or `opencode-go`.
     #[env("EMBEDDING_PROVIDER", default = "local")]
     pub provider: String,
+    /// OpenAI-compatible embeddings API base URL (includes the version segment).
+    #[env("EMBEDDING_BASE_URL", default = "https://opencode.ai/inference/go/openai/v1")]
+    pub base_url: String,
+    /// Embedding model id; `text-embedding-3-small` returns the 1536 dimensions Siren stores.
+    #[env("EMBEDDING_MODEL", default = "text-embedding-3-small")]
+    pub model: String,
+    /// API key for the configured provider (`OPENCODE_API_KEY` for `opencode-go`).
+    #[env("OPENCODE_API_KEY")]
+    pub api_key: Option<String>,
 }
 
 #[derive(Debug, Clone, Section)]

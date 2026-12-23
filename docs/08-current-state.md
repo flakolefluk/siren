@@ -1,13 +1,14 @@
 # Current state and session handoff
 
-> Snapshot: **2026-12-23** (loop 9). Siren app + Stratus dogfood environment.
+> Snapshot: **2026-12-23** (loop 10). Siren app + Stratus dogfood environment.
 > This file is the source of truth for resuming work after a context
 > compaction or a machine restart.
 >
-> **Compaction handoff:** `main` is clean at the loop-9 commit; local `main`
-> is ahead of `origin/main` by loops 3–9 (Sentry, contract tests, embedder
+> **Compaction handoff:** `main` is clean at the loop-10 commit; local `main`
+> is ahead of `origin/main` by loops 3–10 (Sentry, contract tests, embedder
 > seam/relevance harness, SSE catch-up + runtime Reverb config, status page
-> polling fallback, public SSE browser harness, modest Stratus validation).
+> polling fallback, public SSE browser harness, modest Stratus validation,
+> OpenCode Go embedder + live relevance evaluation).
 > Siren runs **Laravel Rust 0.4.0**, with runtime `window.__SIREN_REVERB__`
 > from `REVERB_*` env in the Inertia root view. Production on Stratus is
 > deployment 28 (`siren:manual-28`, commit `2343833`) at
@@ -17,8 +18,10 @@
 > (`/status-version` + page polling when SSE is buffered) with CI green
 > (Rust + Frontend), then was closed and its preview/branch removed; it is not
 > merged, so production does not yet have `/status-version`. Local suite is
-> **111** Rust tests; the browser harness `scripts/status-sse-browser.mjs`
-> (`npm run test:status-browser`) passed locally against `127.0.0.1:8019`.
+> **115** Rust tests (loop 10 ran `search_relevance` 7 + `framework_contract` 8
+> + fmt/clippy; full suite not re-run due tight disk); the browser harness
+> `scripts/status-sse-browser.mjs` (`npm run test:status-browser`) passed
+> locally against `127.0.0.1:8019`.
 > **Loop 9 (2026-12-23):** modest MVP validation ran on `stratus-acceptance`
 > with a throwaway `bench` env (prebuilt prod image, no code changes): 10k
 > incidents on managed pgvector Postgres (seed 0.49 s, import 28.5 s, keyword
@@ -34,10 +37,19 @@
 > now warn when no deploy command is set, env-delete cert cleanup is fixed,
 > and SQS-backed workers are documented; acceptance host is still v0.4.0 until
 > the next Stratus release/upgrade.
+> **Loop 10 (2026-12-23):** added the `opencode-go` embedder
+> (`text-embedding-3-small`, 1536 dims, `OPENCODE_API_KEY`; local default
+> unchanged), shared relevance service, and `spike:search-relevance` command
+> (embedded fixture; cleans up seeded incidents). Live run with the OpenCode
+> Go service key (stored outside repo at `~/.config/siren/opencode-go-key`,
+> 7-day expiry 2026-12-30, never commit): keyword recall@3/MRR 0.55/0.55,
+> semantic 1.00/1.00, hybrid 1.00/1.00; ~0.6 s/query live embedding latency;
+> billing source `go`. New provider/command is local main only, not yet on
+> Stratus production. Local disk is very tight (~0.9 GiB free).
 > **Next candidate:** none unblocked — remaining work needs an owner decision
-> or credentials (embedding provider + API key, Resend domain/key, SQS
-> choice) or is deferred post-MVP scale hardening (100k search, sustained
-> 1k/5k RPS on a dedicated host). No in-flight work.
+> or credentials (Resend domain/key + stable-idempotency fix, SQS choice) or
+> is deferred post-MVP scale hardening (100k search, sustained 1k/5k RPS on
+> a dedicated host). No in-flight work.
 
 ## Resume checklist
 
@@ -123,8 +135,9 @@ a service). Tests refresh the configured test database. Local dev URLs:
 **Status: modest validation completed in loop 9** on `stratus-acceptance`
 (throwaway `bench` env, prebuilt `siren:manual-28`, managed pgvector DB,
 Valkey cache, managed queue concurrency 4, 50/100/250 RPS through the gateway;
-results in `docs/07` Loop 9). Remaining items here are optional scale
-hardening or need owner decisions/credentials.
+results in `docs/07` Loop 9) **and the real OpenCode Go embedder + live
+relevance evaluation completed in loop 10** (`docs/07` Loop 10). Remaining
+items here are optional scale hardening or need owner decisions/credentials.
 
 The remaining MVP items are validation/hardening evidence, not product
 features. Siren already runs on Stratus (Laravel Rust runtime, managed
@@ -196,24 +209,26 @@ Order:
        Loop 9 and below. Optional later: a `spike:*` p50/p95 latency and
        delivery-summary command (currently `spike:search` prints one query
        duration and deliveries are read from the console/DB).
-2. **Real embedding provider** (provider chosen 2026-12-23: **OpenCode Go**
-   OpenAI-compatible embeddings at
-   `https://opencode.ai/inference/go/openai/v1/embeddings`, model
-   **`text-embedding-3-small`** — 1536 dims, matching the pgvector schema,
-   $0.02/M input tokens; **not** DeepSeek V4.1 Flash, which is chat-only).
-   Per official Go docs (`https://opencode.ai/docs/console/go#embedding-models`
-   and `#usage-limits`): call embeddings with your Go key; embedding/decision
-   models come at list price with no Go discount and their monthly limit
-   matches the plan price ($10 on Go, $40 on Go Plus, $15/member on Go Teams)
-   — covered by the subscription within that limit; `Use balance` is only an
-   optional fallback past limits. At $0.02/M tokens, $10 covers 500M tokens,
-   so Siren's fixture/reindex usage is negligible. Pending: API key;
-   implement the provider behind the
-   `Embedder` seam in `src/services/embeddings.rs` (e.g.
-   `EMBEDDING_PROVIDER=opencode-go`, `OPENCODE_API_KEY`, configurable model/
-   base URL, batching/retries), add a deployed command/harness entry point
-   for `tests/fixtures/search_relevance.json` (fixture embedded or moved so
-   it is runtime-available), and run it on Stratus.
+2. **Done (loop 10): real embedding provider — OpenCode Go
+   `text-embedding-3-small`** via OpenAI-compatible embeddings at
+   `https://opencode.ai/inference/go/openai/v1/embeddings` (1536 dims,
+   `$0.02/M` input tokens). Config: `EMBEDDING_PROVIDER=opencode-go`,
+   `OPENCODE_API_KEY`, optional `EMBEDDING_BASE_URL`/`EMBEDDING_MODEL`;
+   local remains default. Implementation in `src/services/embeddings.rs`
+   batches 64 inputs, retries 3× with 200 ms exponential backoff, validates
+   count/index/1536 dimensions. Shared fixture logic lives in
+   `src/services/relevance.rs` (fixture embedded with `include_str!`);
+   `spike:search-relevance [--team siren] [--keep]` seeds the 12 fixture
+   incidents, prints per-mode recall@3/MRR/elapsed_ms, and removes them.
+   Live local run against seeded Postgres: keyword **0.550/0.550**, semantic
+   **1.000/1.000**, hybrid **1.000/1.000** recall@3/MRR (local baseline
+   semantic 0.85/hybrid 0.90); seed 7.4 s, semantic 12.2 s, hybrid 12.9 s
+   for 20 queries (~0.6 s/query external embedding latency). Official Go
+   docs (`#embedding-models`/`#usage-limits`): embeddings use the Go key at
+   list price, monthly limit equals plan price ($10 Go/$40 Go Plus/$15 Go
+   Teams) within the subscription; usage reported `billing_source: go`.
+   Re-run on a Stratus bench env after the next deploy for Stratus-hosted
+   numbers.
 3. **Credential-gated / owner decisions:**
    - Resend provider-level duplicate suppression (verified domain + API key).
      Caveat found 2026-12-23: `DeliverNotification`'s
@@ -237,21 +252,19 @@ Order:
      Slack/PagerDuty/Datadog integrations, billing, AI drafting) — see
      `docs/project-plan.md` §3.3; do not start without an owner decision.
 
-Fallback for the 100k benchmark without a temporary host: `/` now has ~3.5 GiB
-free and `/Volumes/PortableSSD` has ~1.5 TiB free, so a local run is possible
-with the pgvector data dir on the SSD, but Stratus numbers are the acceptance
-evidence.
+Fallback for the 100k benchmark without a temporary host: `/Volumes/PortableSSD`
+has ~1.5 TiB free (local `/` is usually tight, ~0.9–3.5 GiB), so a local run
+is possible with the pgvector data dir on the SSD, but Stratus numbers are the
+acceptance evidence.
 
 Unblocked, pick one per loop:
 
-- None currently unblocked. The modest Stratus MVP validation (loop 9) is
-  complete; remaining checks need owner decisions/credentials or are deferred
-  scale hardening.
+- None currently unblocked. Modest Stratus validation (loop 9) and live
+  OpenCode Go relevance evaluation (loop 10) are complete; remaining checks
+  need owner decisions/credentials or are deferred scale hardening.
 
 Blocked / needs decision or external credentials:
 
-- Real embedding provider choice + API key (live relevance evaluation;
-  adapter code can follow the choice).
 - Resend provider-level duplicate suppression (verified domain + API key, plus
   the stable per-delivery email id/idempotency-key fix noted above).
 - SQS comparison (AWS/SQS credentials or drop in favor of Stratus Valkey
@@ -303,13 +316,19 @@ Blocked / needs decision or external credentials:
   sync queue, log mail/SMS, and discarded broadcasts; production env is in
   `.env`/Stratus environment variables.
 - **Embedder vs search engine:** `EMBEDDING_PROVIDER=local` (default) uses
-  the deterministic bag-of-words embedder; the `dyn Embedder` trait contract
-  lives in `src/services/embeddings.rs` and is registered in `src/app.rs`.
-  Swap it in tests with `app.swap_as(fake)` or register a real provider in
-  `src/app.rs`; live provider credentials and relevance evaluation with a real
-  model remain an owner decision. `tests/search_relevance.rs` runs the
-  hand-labeled fixture in `tests/fixtures/search_relevance.json` (local
-  baseline: keyword 0.55, semantic 0.85, hybrid 0.90 recall@3).
+  the deterministic bag-of-words embedder; `EMBEDDING_PROVIDER=opencode-go`
+  plus `OPENCODE_API_KEY` uses OpenCode Go `text-embedding-3-small` (1536
+  dims; `EMBEDDING_BASE_URL`/`EMBEDDING_MODEL` overridable). The `dyn Embedder`
+  trait contract lives in `src/services/embeddings.rs` and is registered in
+  `src/app.rs`; tests swap with `app.swap_as(fake)` or fake HTTP. The fixture
+  in `tests/fixtures/search_relevance.json` (12 incidents/20 queries) runs in
+  `tests/search_relevance.rs` (local baseline: keyword 0.55, semantic 0.85,
+  hybrid 0.90 recall@3) and via `spike:search-relevance [--team siren]
+  [--keep]` against a seeded app (live OpenCode Go: 0.55/1.00/1.00; ~0.6 s
+  per live query embedding). Key file lives outside repo at
+  `~/.config/siren/opencode-go-key` (7-day expiry 2026-12-30). For Stratus,
+  set `OPENCODE_API_KEY` as a bench-env secret and re-run after deploying
+  this code.
 - **Sentry vs OTLP:** Sentry forwarding uses the `sentry` 0.49 crate with
   tracing layers, enabled only for a valid non-empty `SENTRY_DSN`; tests set
   `SENTRY_DSN=""`. OTLP traces remain wired behind the `opentelemetry`

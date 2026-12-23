@@ -4,6 +4,41 @@
 > `docs/08-current-state.md` and `docs/19-verification-index.md`. Keep each
 > entry short: what shipped, how it was verified, and any follow-up.
 
+## Loop 10 — OpenCode Go embeddings + live relevance evaluation (2026-12-23)
+
+- Added the `opencode-go` embedder in `src/services/embeddings.rs`:
+  OpenAI-compatible `POST {EMBEDDING_BASE_URL}/embeddings` (default
+  `https://opencode.ai/inference/go/openai/v1`), model `text-embedding-3-small`
+  (1536 dims), `encoding_format=float`, bearer `OPENCODE_API_KEY`, 64-input
+  batches, 3 attempts with exponential 200 ms backoff, and response
+  count/index/dimension validation. Config in `src/config/services.rs`:
+  `EMBEDDING_PROVIDER` (`local` default or `opencode-go`), `EMBEDDING_BASE_URL`,
+  `EMBEDDING_MODEL`, `OPENCODE_API_KEY`; `.env.example` updated.
+- Extracted fixture/evaluation into `src/services/relevance.rs` with the
+  fixture embedded at compile time (`include_str!`), so the runtime image can
+  run it. Added `spike:search-relevance [--team siren] [--keep]`: seeds the 12
+  fixture incidents, prints per-mode recall@3/MRR/elapsed_ms, then removes the
+  seeded incidents unless `--keep`.
+- Verification: `tests/search_relevance.rs` **7 passed** (unknown provider,
+  missing key, mocked request/auth/model/dimensions, 65-input batching → 2
+  requests, wrong-dimension rejection, local fixture baseline, fake embedder
+  swap); `framework_contract` **8 passed**; `cargo fmt --check`;
+  `cargo clippy --all-targets -- -D warnings`; `spike:search-relevance --help`.
+  Full suite was not re-run because local disk was ~0.9 GiB free.
+- Live evaluation with the OpenCode Go service key (`models:read` +
+  `models:request`, expiry 2026-12-30; key kept outside the repo) against local
+  Postgres `siren` (seeded):
+  - `fixture incidents=12 queries=20 provider=opencode-go model=text-embedding-3-small seed_ms=7382`
+  - `keyword recall@3=0.550 mrr=0.550 elapsed_ms=21`
+  - `semantic recall@3=1.000 mrr=1.000 elapsed_ms=12235`
+  - `hybrid recall@3=1.000 mrr=1.000 elapsed_ms=12906`
+  - Fixture cleanup verified: 0 fixture incidents remained. ~0.6 s/query live
+    embedding latency from local dev (external API); seed includes 12 incident
+    embeddings. Usage response reported `billing_source: go`.
+- Follow-up: this provider/command is on local main only (not deployed to
+  Stratus production); re-run on a throwaway Stratus bench env after the next
+  deploy if we want Stratus-hosted relevance numbers too.
+
 ## Loop 9 — Modest MVP validation on Stratus acceptance (2026-12-23)
 
 - No Siren code changes; deployed the existing production image

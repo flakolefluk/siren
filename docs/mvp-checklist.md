@@ -68,7 +68,7 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 - [x] Hybrid/semantic search behind a flag
 - [x] Similar incidents panel
 - [x] Pluggable embedder provider seam with local default (`EMBEDDING_PROVIDER`)
-- [~] Hand-labeled relevance fixture/harness (local baseline measured; real provider evaluation pending owner decision)
+- [x] Hand-labeled relevance fixture/harness (local baseline + live OpenCode Go `text-embedding-3-small`: keyword 0.55, semantic 1.00, hybrid 1.00 recall@3/MRR; command `spike:search-relevance`; loop 10)
 - [x] Stratus managed Postgres validation: 10k incidents on managed pgvector Postgres; seed 0.49 s, import 28.5 s, keyword avg 138.9 ms / semantic 17.5 ms / hybrid 245.3 ms (loop 9; 100k deferred post-MVP)
 
 ## Postmortems
