@@ -95,6 +95,13 @@ async fn the_default_team_status_page_is_served_at_the_root(app: Application) ->
         .assert_see("update")
         .assert_see("version");
 
+    app.get("/status-version")
+        .await
+        .assert_ok()
+        .assert_header("cache-control", "no-store")
+        .assert_header_contains("content-type", "application/json")
+        .assert_see("version");
+
     app.get(format!("/incidents/{}", incident.id))
         .await
         .assert_ok()
@@ -139,13 +146,53 @@ async fn the_public_page_has_an_sse_fallback(app: Application) -> laravel::Resul
     let page = app.get(format!("/{}", team.slug)).await;
     page.assert_ok()
         .assert_see(&format!("data-status-version=\"{}\"", team.id))
-        .assert_see("new EventSource(");
+        .assert_see(&format!("data-status-version-url=\"/{}/status-version\"", team.slug))
+        .assert_see("new EventSource(")
+        .assert_see("pollStatusVersion");
     let events = app.get(format!("/{}/events?once=1", team.slug)).await;
     events.assert_ok().assert_see("update").assert_see("version");
     assert!(
         events.text().contains(&format!("\"version\":\"{}\"", team.id)),
         "the stream should start with the page's current version"
     );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_status_version_endpoint_matches_the_page_and_changes_after_a_publish(
+    app: Application,
+) -> laravel::Result<()> {
+    let team = Team::factory().create().await?;
+    let incident = Incident::factory().for_team(team.id).create().await?;
+
+    let page = app.get(format!("/{}", team.slug)).await;
+    page.assert_ok();
+
+    let response = app.get(format!("/{}/status-version", team.slug)).await;
+    response
+        .assert_ok()
+        .assert_header("cache-control", "no-store")
+        .assert_header_contains("content-type", "application/json");
+    let before = response.json()["version"]
+        .as_str()
+        .expect("the status version payload has a string version")
+        .to_owned();
+    assert!(
+        page.text().contains(&format!("data-status-version=\"{before}\"")),
+        "the page should embed the same version the poll endpoint returns"
+    );
+
+    app.travel(1.minutes());
+    actions::incidents::publish_update(incident, IncidentStatus::Identified, "We found the cause.".to_owned()).await?;
+
+    let response = app.get(format!("/{}/status-version", team.slug)).await;
+    response.assert_ok();
+    let after = response.json()["version"]
+        .as_str()
+        .expect("the status version payload has a string version")
+        .to_owned();
+    assert_ne!(before, after, "an incident update should change the polled version");
 
     Ok(())
 }
@@ -173,6 +220,7 @@ async fn the_sse_stream_reports_a_new_version_after_an_incident_update(app: Appl
 #[laravel::test]
 async fn an_unknown_team_returns_not_found(app: Application) {
     app.get("/does-not-exist").await.assert_not_found();
+    app.get("/does-not-exist/status-version").await.assert_not_found();
 }
 
 #[laravel::test]

@@ -252,6 +252,25 @@ async fn feed_page(team: Team, base_path: &str) -> laravel::Result<View> {
         .with_header("content-type", "application/atom+xml; charset=utf-8"))
 }
 
+/// JSON version for the default team's status page at `/status-version`.
+pub async fn home_version() -> Response {
+    match default_team().await {
+        Ok(Some(team)) => version(team).await.into_response(),
+        Ok(None) => (StatusCode::NOT_FOUND, "No status page configured").into_response(),
+        Err(error) => error.into_response(),
+    }
+}
+
+/// JSON version for an explicit team's status page at `/{team}/status-version`.
+pub async fn version(team: Team) -> laravel::Result<Response> {
+    laravel::context::add("team_id", team.id);
+    let snapshot = snapshot(&team).await?;
+
+    Ok(Json(json!({ "version": snapshot.version }))
+        .with_header("cache-control", "no-store")
+        .into_response())
+}
+
 #[laravel::query]
 pub struct EventsQuery {
     #[serde(default)]

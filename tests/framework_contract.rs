@@ -40,6 +40,8 @@ async fn routes_and_health_endpoint_match_the_application_contract(app: Applicat
         "/app/api/incidents/{incident}",
         "/subscribe/verify/{subscription}",
         "/{team}/events",
+        "/status-version",
+        "/{team}/status-version",
         "/api/version",
         "/api/incidents/{incident}",
         "/broadcasting/auth",

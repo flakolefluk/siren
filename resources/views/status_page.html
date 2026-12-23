@@ -31,7 +31,7 @@
         form.subscribe button { padding: .6rem 1rem; border: 0; border-radius: .5rem; background: var(--accent); color: white; font-weight: 600; cursor: pointer; }
     </style>
 </head>
-<body data-status-version="{{ snapshot.version }}">
+<body data-status-version="{{ snapshot.version }}" data-status-version-url="{{ base_path }}/status-version">
     <header>
         <div>
             {% if snapshot.logo_url %}
@@ -121,24 +121,75 @@
     </footer>
 
     <script>
+        const statusVersion = document.body.dataset.statusVersion;
+        const versionUrl = document.body.dataset.statusVersionUrl;
+        let polling = false;
+
+        function versionChanged(next) {
+            return Boolean(next) && next !== statusVersion;
+        }
+
+        async function pollStatusVersion() {
+            try {
+                const response = await fetch(versionUrl, {
+                    headers: { Accept: "application/json" },
+                    cache: "no-store",
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+
+                    if (versionChanged(data.version)) {
+                        window.location.reload();
+                        return;
+                    }
+                }
+            } catch {
+                // Keep polling while the network is unavailable.
+            }
+
+            setTimeout(pollStatusVersion, 15000);
+        }
+
+        function startPolling() {
+            if (polling) {
+                return;
+            }
+
+            polling = true;
+            pollStatusVersion();
+        }
+
         if (window.EventSource) {
-            const version = document.body.dataset.statusVersion;
             const events = new EventSource("{{ base_path }}/events");
+            const openTimeout = setTimeout(() => {
+                events.close();
+                startPolling();
+            }, 5000);
+
+            events.addEventListener("open", () => clearTimeout(openTimeout));
+            events.addEventListener("error", () => {
+                if (events.readyState === EventSource.CLOSED) {
+                    clearTimeout(openTimeout);
+                    events.close();
+                    startPolling();
+                }
+            });
             events.addEventListener("update", (event) => {
                 if (event.data === "</stream>") {
                     return;
                 }
 
                 try {
-                    const next = JSON.parse(event.data).version;
-
-                    if (next && next !== version) {
+                    if (versionChanged(JSON.parse(event.data).version)) {
                         window.location.reload();
                     }
                 } catch {
                     window.location.reload();
                 }
             });
+        } else {
+            startPolling();
         }
     </script>
 </body>

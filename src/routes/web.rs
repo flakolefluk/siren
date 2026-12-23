@@ -88,6 +88,7 @@ pub fn routes(route: &mut Router) {
 
     route.get("/feed", status_pages::home_feed);
     route.get("/events", status_pages::home_events);
+    route.get("/status-version", status_pages::home_version);
     route.get("/incidents/{incident}", status_pages::home_incident);
 
     // Explicit team-scoped status pages remain available for multi-team setups.
@@ -95,6 +96,7 @@ pub fn routes(route: &mut Router) {
     route.post("/{team}/subscribe/sms", subscriptions::store_sms);
     route.get("/{team}/feed", status_pages::feed);
     route.get("/{team}/events", status_pages::events);
+    route.get("/{team}/status-version", status_pages::version);
     route.get("/{team}/incidents/{incident}", status_pages::incident);
     route.get("/{team}", status_pages::show);
 
