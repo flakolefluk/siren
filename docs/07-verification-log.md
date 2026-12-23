@@ -4,6 +4,38 @@
 > `docs/08-current-state.md` and `docs/19-verification-index.md`. Keep each
 > entry short: what shipped, how it was verified, and any follow-up.
 
+## Loop 8 — Public status page browser harness (2026-12-22)
+
+- Added `scripts/status-sse-browser.mjs` (`npm run test:status-browser`): a
+  zero-dependency Node + Chrome DevTools harness that proxies the real status
+  page from `SIREN_BASE_URL` (default `http://127.0.0.1:8000`,
+  `SIREN_STATUS_PATH` for explicit teams) and controls `/events` and
+  `/status-version` in headless Chrome/Chromium (`CHROME_PATH` override). It
+  checks that a fast SSE stream stays on SSE past the 5-second open timeout and
+  reloads on a new version; that a buffered SSE response (headers/body held
+  open like the Stratus gateway) closes `EventSource` and polls
+  `/status-version` after 5 seconds, does not reload on an unchanged first
+  poll, and reloads on a changed second poll; and that a server-dropped SSE
+  stream reconnects through `EventSource`, catches up to the new version, and
+  reloads without polling.
+- Fixed a reload race the harness exposed: the status page now sets a
+  `reloading` guard (and marks `pagehide`) before calling `location.reload()`,
+  so the old document's `EventSource` error/timeout path cannot start a spurious
+  `/status-version` poll during navigation. Extended `tests/status_page.rs` to
+  pin `reloadPage`, `polling || reloading`, and `pagehide` in the rendered page.
+- Verification: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`,
+  `npm run types:check`, `npm run check`, and `npm run build` passed. Full
+  `cargo test` passed **111** tests across 31 targets (`status_page` 8/8), run
+  one target at a time with linked test binaries removed afterwards to respect
+  the tight disk (~0.67 GiB free after checks).
+- Live local server (`127.0.0.1:8019`, seeded Postgres): `/up` 200 and `/` 200
+  with version `2026-12-23T00:19:29.248448Z`; `SIREN_BASE_URL=http://127.0.0.1:8019
+  node scripts/status-sse-browser.mjs` passed all scenarios: fast SSE reload
+  after update in 32ms, buffered polling fallback in 20058ms, SSE reconnect in
+  3559ms. Stopped the server and removed temp logs/profile dirs.
+- Follow-up: no unblocked candidates remain; the 100k incident search benchmark
+  is still blocked on local disk.
+
 ## Loop 7 — Status page polling fallback for buffered SSE gateways (2026-12-22)
 
 - Added lightweight JSON status-version endpoints at `/status-version` and

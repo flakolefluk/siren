@@ -24,7 +24,7 @@ Planning and Phase 0 material lives in [`docs/`](docs); framework documentation 
 - Bearer-token API guard
 - 10k load-test subscriber seeder and bulk delivery creation
 - Responder console (Inertia + React), services/groups, incident timeline, postmortems + attachments, audit CSV/retention, feature flags, SMS behind a flag, hybrid search + similar incidents, Inertia live props + public SSE fallback
-- 110 passing Rust tests (`cargo test`) plus frontend typecheck/lint/build checks
+- 111 passing Rust tests (`cargo test`), status page browser harness, plus frontend typecheck/lint/build checks
 
 ## Setup
 
@@ -110,7 +110,16 @@ REVERB_CHANNEL=status-page.1 node scripts/reverb-probe.mjs
 # publish an update from the console or API; the client prints IncidentUpdated
 ```
 
-Reverb is local-only in dev; production uses Stratus-managed Reverb. Browser live props read `window.__SIREN_REVERB__` injected from the runtime `REVERB_*` env, so works even though Stratus builds do not receive `VITE_REVERB_*` at build time. The public SSE `/events` stream works directly/local, but the Stratus gateway buffers long-lived responses, so the public page falls back to polling `/status-version` every 15 seconds when SSE does not open within 5 seconds (see `docs/07-verification-log.md` loops 6–7). See [`docs/operations.md`](docs/operations.md).
+Reverb is local-only in dev; production uses Stratus-managed Reverb. Browser live props read `window.__SIREN_REVERB__` injected from the runtime `REVERB_*` env, so works even though Stratus builds do not receive `VITE_REVERB_*` at build time. The public SSE `/events` stream works directly/local, but the Stratus gateway buffers long-lived responses, so the public page falls back to polling `/status-version` every 15 seconds when SSE does not open within 5 seconds (see `docs/07-verification-log.md` loops 6–8). See [`docs/operations.md`](docs/operations.md).
+
+Public status page browser harness:
+
+```bash
+# With a seeded local server on 127.0.0.1:8019 (or pass SIREN_BASE_URL):
+npm run test:status-browser
+```
+
+The harness proxies the real status page from the running server into headless Chrome/Chromium (`CHROME_PATH` overrides the binary), then checks that a fast SSE stream stays on SSE and reloads on an update, a buffered SSE stream falls back to `/status-version` polling after 5 seconds and reloads only on a version change, and an SSE reconnect catches up without polling. Use `SIREN_STATUS_PATH=/siren` to target an explicit team page.
 
 1k connection load probe:
 

@@ -1,25 +1,27 @@
 # Current state and session handoff
 
-> Snapshot: **2026-12-22** (loop 7). Siren app + Stratus dogfood environment.
+> Snapshot: **2026-12-22** (loop 8). Siren app + Stratus dogfood environment.
 > This file is the source of truth for resuming work after a context
 > compaction or a machine restart.
 >
-> **Compaction handoff:** `main` is clean at the loop-7 commit; local `main`
-> is ahead of `origin/main` by loops 3–7 (Sentry, contract tests, embedder
+> **Compaction handoff:** `main` is clean at the loop-8 commit; local `main`
+> is ahead of `origin/main` by loops 3–8 (Sentry, contract tests, embedder
 > seam/relevance harness, SSE catch-up + runtime Reverb config, status page
-> polling fallback). Siren runs **Laravel Rust 0.4.0**, with runtime
-> `window.__SIREN_REVERB__` from `REVERB_*` env in the Inertia root view.
-> Production on Stratus is deployment 28 (`siren:manual-28`, commit `2343833`)
-> at `https://production.apps.49-12-105-22.sslip.io`; `/up` 200, `/` 200,
-> `/api/version` → `{"laravel":"0.4.0"}`, managed Reverb enabled at
-> `ws.apps.49-12-105-22.sslip.io`. PR #7 preview verified the polling fallback
-> (`/status-version` + page polling when SSE is buffered) with CI green (Rust +
-> Frontend), then was closed and its preview/branch removed; it is not merged,
-> so production does not yet have `/status-version`. Local suite is **111**
-> Rust tests. Disk is tight: host ~0.9 GiB free, Docker VM ~0.5 GiB free; keep
-> test binaries clean. **Next candidate:** public SSE catch-up browser harness
-> (unblocked, see below); 100k search benchmark remains blocked by disk. No
-> in-flight work.
+> polling fallback, public SSE browser harness). Siren runs **Laravel Rust
+> 0.4.0**, with runtime `window.__SIREN_REVERB__` from `REVERB_*` env in the
+> Inertia root view. Production on Stratus is deployment 28 (`siren:manual-28`,
+> commit `2343833`) at `https://production.apps.49-12-105-22.sslip.io`; `/up`
+> 200, `/` 200, `/api/version` → `{"laravel":"0.4.0"}`, managed Reverb enabled
+> at `ws.apps.49-12-105-22.sslip.io`. PR #7 preview verified the polling
+> fallback (`/status-version` + page polling when SSE is buffered) with CI green
+> (Rust + Frontend), then was closed and its preview/branch removed; it is not
+> merged, so production does not yet have `/status-version`. Local suite is
+> **111** Rust tests; the new browser harness `scripts/status-sse-browser.mjs`
+> (`npm run test:status-browser`) passed locally against `127.0.0.1:8019` (fast
+> SSE, buffered polling fallback, reconnect catch-up). Disk is tight: host
+> ~0.67 GiB free, Docker VM ~0.5 GiB free; keep test binaries clean.
+> **Next candidate:** none unblocked — the 100k incident search benchmark is
+> blocked on local disk until host space is freed. No in-flight work.
 
 ## Resume checklist
 
@@ -102,19 +104,16 @@ a service). Tests refresh the configured test database. Local dev URLs:
 
 Unblocked, pick one per loop:
 
-1. **Public SSE catch-up browser harness.** The server version contract and
-   reconnect behavior are covered by Rust tests + local probe; a
-   Playwright/browser test could exercise the actual EventSource reconnect and
-   the new polling fallback (fast SSE open stays on SSE; a buffered/slow SSE
-   switches to `/status-version` polling).
-2. **100k incident search benchmark.** Seed/import 100k incidents locally
-   with pgvector, measure index build and keyword/semantic/hybrid latency,
-   and record the numbers (local Postgres; check disk first). **Disk check
-   2026-12-22:** not feasible until local space is freed — 100k × 1536 f32
-   vectors + HNSW > 1.2 GiB, host has ~0.9 GiB free and Docker VM ~0.5 GiB.
+- None currently unblocked. The public SSE catch-up browser harness shipped in
+  loop 8 (`scripts/status-sse-browser.mjs` + `npm run test:status-browser`).
 
 Blocked / needs decision or external credentials:
 
+- **100k incident search benchmark.** Seed/import 100k incidents locally with
+  pgvector, measure index build and keyword/semantic/hybrid latency, and record
+  the numbers. **Disk check 2026-12-22 (loop 8):** not feasible until local
+  space is freed — 100k × 1536 f32 vectors + HNSW > 1.2 GiB, host has ~0.67 GiB
+  free and Docker VM ~0.5 GiB.
 - SQS/Cloud 10k fan-out benchmark (AWS/SQS credentials).
 - Resend provider-level duplicate suppression (verified domain + API key).
 - Live real-embedding relevance evaluation (provider choice + API key).
@@ -159,6 +158,11 @@ Blocked / needs decision or external credentials:
   `~/.cargo/build/laravel-rust/debug/build/siren` test target dirs or run
   targets one at a time with `CARGO_PROFILE_TEST_DEBUG=0
   CARGO_PROFILE_TEST_STRIP=symbols` and delete each binary after it runs.
+- **Browser harness:** `npm run test:status-browser` needs a seeded local
+  server (`SIREN_BASE_URL`, default `http://127.0.0.1:8000`) and headless
+  Chrome/Chromium (`CHROME_PATH` override). It takes ~25 seconds because the
+  buffered scenario waits for the 5-second SSE open timeout plus the 15-second
+  poll interval.
 - **Stratus SSH:** owner IP changes can make direct SSH time out; use the
   console/API or update the firewall from the Hetzner project before host
   work.

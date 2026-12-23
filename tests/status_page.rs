@@ -148,7 +148,10 @@ async fn the_public_page_has_an_sse_fallback(app: Application) -> laravel::Resul
         .assert_see(&format!("data-status-version=\"{}\"", team.id))
         .assert_see(&format!("data-status-version-url=\"/{}/status-version\"", team.slug))
         .assert_see("new EventSource(")
-        .assert_see("pollStatusVersion");
+        .assert_see("pollStatusVersion")
+        .assert_see("function reloadPage")
+        .assert_see("if (polling || reloading)")
+        .assert_see("pagehide");
     let events = app.get(format!("/{}/events?once=1", team.slug)).await;
     events.assert_ok().assert_see("update").assert_see("version");
     assert!(

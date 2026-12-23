@@ -55,7 +55,7 @@ dogfoods on Stratus:
 - Reverb public + private channels, Inertia live props, and public SSE fallback
 - pgvector keyword/semantic/hybrid search + similar incidents
 - Auth: session login, registration, verification/password reset, social login, memberships, policies, bearer API tokens, rate limiting
-- **108 passing Rust tests**; frontend typecheck/lint/build checks in CI
+- **111 passing Rust tests**; frontend typecheck/lint/build checks in CI; public status page SSE/polling browser harness
 - Stratus production deployment and PR previews + comments verified (PR #5, deployment 27)
 
 What is still open: provider-level SQS/Cloud and Resend checks, live

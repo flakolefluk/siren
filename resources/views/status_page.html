@@ -124,12 +124,26 @@
         const statusVersion = document.body.dataset.statusVersion;
         const versionUrl = document.body.dataset.statusVersionUrl;
         let polling = false;
+        let reloading = false;
 
         function versionChanged(next) {
             return Boolean(next) && next !== statusVersion;
         }
 
+        function reloadPage() {
+            if (reloading) {
+                return;
+            }
+
+            reloading = true;
+            window.location.reload();
+        }
+
         async function pollStatusVersion() {
+            if (reloading) {
+                return;
+            }
+
             try {
                 const response = await fetch(versionUrl, {
                     headers: { Accept: "application/json" },
@@ -140,7 +154,7 @@
                     const data = await response.json();
 
                     if (versionChanged(data.version)) {
-                        window.location.reload();
+                        reloadPage();
                         return;
                     }
                 }
@@ -148,17 +162,23 @@
                 // Keep polling while the network is unavailable.
             }
 
-            setTimeout(pollStatusVersion, 15000);
+            if (!reloading) {
+                setTimeout(pollStatusVersion, 15000);
+            }
         }
 
         function startPolling() {
-            if (polling) {
+            if (polling || reloading) {
                 return;
             }
 
             polling = true;
             pollStatusVersion();
         }
+
+        window.addEventListener("pagehide", () => {
+            reloading = true;
+        });
 
         if (window.EventSource) {
             const events = new EventSource("{{ base_path }}/events");
@@ -182,10 +202,10 @@
 
                 try {
                     if (versionChanged(JSON.parse(event.data).version)) {
-                        window.location.reload();
+                        reloadPage();
                     }
                 } catch {
-                    window.location.reload();
+                    reloadPage();
                 }
             });
         } else {
