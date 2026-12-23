@@ -44,9 +44,11 @@
   rows rolled back; temporary test deleted; no other recipients; Stratus
   production untouched. Key file remains at
   `~/.config/siren/resend-api-key` for now (temporary).
-- Follow-up: live Resend verification complete; remaining credential item is
-  SQS comparison (AWS creds or drop), plus deferred scale hardening and
-  post-beta backlog. Full suite not re-run due tight local disk.
+- Follow-up: live Resend verification complete. SQS/Cloud queue comparison is
+  deferred post-MVP by owner decision (2026-12-23) — production uses the
+  Stratus-managed Valkey queue validated in loop 9. Remaining optional work is
+  scale hardening and post-beta backlog. Full suite not re-run due tight local
+  disk.
 
 ## Loop 10 — OpenCode Go embeddings + live relevance evaluation (2026-12-23)
 

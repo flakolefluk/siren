@@ -64,9 +64,9 @@ ETag/304). Loop 10 added the OpenCode Go embedder (`text-embedding-3-small`)
 and live relevance evaluation (keyword 0.55, semantic 1.00, hybrid 1.00
 recall@3). Loop 11 fixed the Resend transport to send the stable per-delivery
 `Idempotency-Key` as the HTTP key and live-verified it against Resend (two
-attempts → one delivered email). What is still open: provider-level SQS/Cloud
-check, and larger dedicated-host scale runs (100k search, sustained 1k/5k
-RPS). See
+attempts → one delivered email). What is still open: larger dedicated-host
+scale runs (100k search, sustained 1k/5k RPS); the SQS/Cloud queue comparison
+is deferred post-MVP (owner decision 2026-12-23). See
 [`docs/08-current-state.md`](08-current-state.md) for the live candidate list
 and [`mvp-checklist.md`](mvp-checklist.md) for MVP status.
 

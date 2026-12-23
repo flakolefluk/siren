@@ -59,10 +59,10 @@
 > between; same idempotency key); Resend API listed exactly **1 delivered
 > email**, so the retry was suppressed. Temporary test removed; local rows
 > rolled back; key files remain at `~/.config/siren/` (temporary).
-> **Next candidate:** none unblocked — remaining work needs credentials
-> (SQS comparison) or is deferred post-MVP scale hardening (100k search,
-> sustained 1k/5k RPS on a dedicated host) / post-beta backlog. No in-flight
-> work.
+> **Next candidate:** none unblocked — MVP validation is complete; the SQS/Cloud
+> queue comparison is deferred post-MVP by owner decision (2026-12-23), along
+> with optional scale hardening (100k search, sustained 1k/5k RPS on a
+> dedicated host) and the post-beta backlog. No in-flight work.
 
 ## Resume checklist
 
@@ -254,15 +254,17 @@ Order:
      (`id 01a2a530-32ed-7a0c-af37-e55cfef9ca3f`). No other recipients; Stratus
      production untouched. Key remains at
      `~/.config/siren/resend-api-key` (temporary; remove/revoke when done).
-   - SQS comparison: provide AWS/SQS credentials. Stratus v0.4 queue workers
-     support `backend = sqs` via `queue-create --backend sqs --queue-url ...
-     --region ... --access-key-id ... --secret-access-key ...`; it attaches to
-     an external SQS queue (credentials in `<queue>-sqs`; operator injects
-     `SQS_QUEUE_URL`, `SQS_REGION`, `QUEUE_BACKEND=sqs`, AWS keys) and does not
-     provision SQS. Stratus main (commits `7cfe689e`, `acc42544`, 2026-12-23)
-     documented this in README/docs/12/16/17/30, CLI help, and OpenAPI. Or drop
-     it and use the Stratus Valkey/database queue benchmark as fan-out
-     evidence.
+   - **Deferred post-MVP (owner decision 2026-12-23): SQS/Cloud queue
+     comparison.** Not needed for MVP; production uses Stratus-managed Valkey
+     queue (`QUEUE_CONNECTION=redis` + `siren-queue` worker) and loop 9 already
+     validated 10k fan-out there (10,003 sent, 0 failed/duplicates, 16.64 s)
+     plus local Redis/DB baselines. If revisited post-beta (AWS/Laravel Cloud or
+     BYO SQS), Stratus v0.4 queue workers support `backend = sqs` via
+     `queue-create --backend sqs --queue-url ... --region ... --access-key-id
+     ... --secret-access-key ...`; it attaches to an external SQS queue
+     (credentials in `<queue>-sqs`; operator injects `SQS_QUEUE_URL`,
+     `SQS_REGION`, `QUEUE_BACKEND=sqs`, AWS keys) and does not provision SQS.
+     Stratus main (commits `7cfe689e`, `acc42544`) documented this.
    - Post-beta backlog (custom domains/TLS, multiple status pages per team,
      Slack/PagerDuty/Datadog integrations, billing, AI drafting) — see
      `docs/project-plan.md` §3.3; do not start without an owner decision.
@@ -274,18 +276,22 @@ acceptance evidence.
 
 Unblocked, pick one per loop:
 
-- None currently unblocked. Modest Stratus validation (loop 9), live OpenCode
-  Go relevance evaluation (loop 10), and live-verified Resend duplicate
-  suppression (loop 11) are complete; remaining checks need credentials or
-  are deferred scale hardening.
+- None currently unblocked. MVP validation is complete: modest Stratus
+  validation (loop 9), live OpenCode Go relevance evaluation (loop 10), and
+  live-verified Resend duplicate suppression (loop 11).
 
 Blocked / needs decision or external credentials:
 
-- SQS comparison (AWS/SQS credentials or drop in favor of Stratus Valkey
-  queue fan-out evidence from loop 9).
+- None for MVP.
+
+Deferred post-MVP (owner decisions 2026-12-23):
+
+- SQS/Cloud queue comparison — not needed for MVP; keep Stratus Valkey queue
+  evidence (loop 9). Revisit only if AWS/Laravel Cloud/BYO SQS becomes a target.
 - Optional scale hardening: 100k incident search and sustained 1k/5k RPS on a
-  temporary dedicated host (deferred post-MVP).
-- Post-beta backlog (owner decision).
+  temporary dedicated host.
+- Post-beta backlog (custom domains/TLS, multi-page, integrations, billing,
+  AI drafting, etc.).
 
 ## Gotchas
 
