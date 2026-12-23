@@ -20,8 +20,10 @@
 > (`npm run test:status-browser`) passed locally against `127.0.0.1:8019` (fast
 > SSE, buffered polling fallback, reconnect catch-up). Disk is tight: host
 > ~0.67 GiB free, Docker VM ~0.5 GiB free; keep test binaries clean.
-> **Next candidate:** none unblocked — the 100k incident search benchmark is
-> blocked on local disk until host space is freed. No in-flight work.
+> **Next candidate:** run the MVP validation plan via Stratus (below): a
+> temporary dedicated Stratus host (cpx41, ~$0.06/hr, under ~$1 for an 8-hour
+> run) for the 100k search, 10k fan-out, and 1k/5k RPS benchmarks; or the
+> unblocked real-embedding-provider code seam. No in-flight work.
 
 ## Resume checklist
 
@@ -102,26 +104,76 @@ a service). Tests refresh the configured test database. Local dev URLs:
 
 ## Next loop candidates
 
+### MVP validation plan via Stratus (agreed 2026-12-23)
+
+The remaining MVP items are validation/hardening evidence, not product
+features. Siren already runs on Stratus (Laravel Rust runtime, managed
+pgvector Postgres, Valkey, managed queue, Reverb, one-off commands), so Stratus
+is the validation platform. Do **not** run heavy benchmarks on the shared
+`stratus-acceptance` host (Hetzner CX23, 2 vCPU / 4 GB, ~13 GiB free); the
+gateway also defaults to 50 rps / burst 100 per pod (`gateway.rateLimit`).
+
+Order:
+
+1. **Temporary dedicated Stratus host** (unblocked; small Hetzner spend —
+   Hetzner pricing API 2026-12-23: cpx41 8 vCPU/16 GB/240 GB is $0.0609/hr net
+   plus $0.001/hr IPv4, so an 8-hour run is roughly $0.50; under $1 typical,
+   $2–3 with retries or a full day).
+   - Provision a temporary `cpx41` with `~/.config/stratus/hetzner-token`;
+     install published Stratus v0.4.0 (one-command k3s installer; see
+     `../laravel-oc/docs/12-first-install.md` and the fresh-host acceptance
+     pattern in `../laravel-oc/docs/08-current-state.md`).
+   - Deploy Siren with managed Postgres (`vector` extension, 10–20 GB
+     storage), Valkey, queue workers, and Reverb.
+   - **100k incident search benchmark:** run `spike:seed-incidents
+     --count=100000`, `search:import Incident`, and timed keyword/semantic/
+     hybrid `spike:search` queries via Stratus one-off commands; record seed,
+     index build, and query latency.
+   - **10k fan-out benchmark:** run on the Stratus managed Valkey queue +
+     workers (`spike:seed-subscribers --count=10000`, declare + update an
+     incident, log mailer, concurrency 4/8); measure enqueue-to-completion and
+     duplicate rate against the <60 s / zero-duplicates target.
+   - **1k/5k RPS sustained load:** raise `gateway.rateLimit.rps`/`burst` and
+     gateway replicas, set Siren replicas and CPU/memory sizing, run k6/vegeta
+     from outside the host; record p50/p95/p99, error rate, memory, wake, and
+     gateway vs direct-to-app. Compare to the local `ab` baseline and the
+     Phase 0 E2 target (p95 <100 ms at 1k RPS).
+   - Optional: 1k Reverb connection probe (`scripts/reverb-load.mjs`) against
+     managed Reverb.
+   - Record results in `docs/07-verification-log.md`, delete the temporary
+     server and Stratus resources, and confirm disk headroom.
+2. **Real embedding provider** (unblocked code work; provider/model choice +
+   API key still an owner decision): implement e.g. OpenAI
+   `text-embedding-3-small` (1536 dims, matching the pgvector schema) behind
+   the `Embedder` seam in `src/services/embeddings.rs`, add a deployed
+   command/harness entry point, and run `tests/fixtures/search_relevance.json`
+   on Stratus.
+3. **Credential-gated / owner decisions:**
+   - Resend provider-level duplicate suppression (verified domain + API key;
+     `DeliverNotification` already sends `Idempotency-Key: delivery:<id>`).
+   - SQS comparison: provide AWS/SQS credentials (Stratus has no native SQS
+     adapter; external queue via env/workers only) or drop it and use the
+     Stratus Valkey/database queue benchmark as fan-out evidence.
+   - Post-beta backlog (custom domains/TLS, multiple status pages per team,
+     Slack/PagerDuty/Datadog integrations, billing, AI drafting) — see
+     `docs/project-plan.md` §3.3; do not start without an owner decision.
+
+Fallback for the 100k benchmark without a temporary host: `/` now has ~3.5 GiB
+free and `/Volumes/PortableSSD` has ~1.5 TiB free, so a local run is possible
+with the pgvector data dir on the SSD, but Stratus numbers are the acceptance
+evidence.
+
 Unblocked, pick one per loop:
 
-- None currently unblocked. The public SSE catch-up browser harness shipped in
-  loop 8 (`scripts/status-sse-browser.mjs` + `npm run test:status-browser`).
+- Start the MVP validation plan above (step 1 or step 2).
 
 Blocked / needs decision or external credentials:
 
-- **100k incident search benchmark.** Seed/import 100k incidents locally with
-  pgvector, measure index build and keyword/semantic/hybrid latency, and record
-  the numbers. **Disk check 2026-12-22 (loop 8):** not feasible until local
-  space is freed — 100k × 1536 f32 vectors + HNSW > 1.2 GiB, host has ~0.67 GiB
-  free and Docker VM ~0.5 GiB.
-- SQS/Cloud 10k fan-out benchmark (AWS/SQS credentials).
+- Real embedding provider choice + API key (step 2 code is unblocked; live
+  evaluation waits on credentials).
 - Resend provider-level duplicate suppression (verified domain + API key).
-- Live real-embedding relevance evaluation (provider choice + API key).
-- Sustained 1k/5k RPS load comparison on a dedicated host/preview (do not
-  saturate the shared acceptance host; coordinate a load-test window).
-- Post-beta backlog (custom domains/TLS, multiple status pages per team,
-  Slack/PagerDuty/Datadog integrations, billing, AI drafting) — see
-  `docs/project-plan.md` §3.3; do not start without an owner decision.
+- SQS comparison (AWS/SQS credentials or drop in favor of Stratus queue).
+- Post-beta backlog (owner decision).
 
 ## Gotchas
 
