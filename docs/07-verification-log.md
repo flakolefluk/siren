@@ -49,6 +49,19 @@
   cache, and a leftover cert-manager cert secret; gateway env restored to
   `50/100` and rolled out; routes/DB/cache/queue only production remain; pod
   count 31 and job count 8 match pre-test; host `/` 9.9 GiB free (was 10 GiB).
+- Stratus response (Stratus loop 897, commits `7cfe689e` + `acc42544` on
+  main; Siren repo untouched): (1) rate-limit precedence is **intended** — the
+  global per-host/client-IP limit is a hard ceiling and per-env limits only
+  tighten it (`min(global, env)`); documented in OpenAPI/CLI/MCP/dashboard/
+  docs/gateway comments; raise `gateway.rateLimit` via Helm for a higher
+  ceiling. (2) Prebuilt images intentionally don't inherit runtime deploy
+  defaults; Stratus now warns at deploy time/CLI when no `--deploy-command` is
+  set. (3) `env-delete` cert-manager Certificate/TLS secret leak is fixed
+  (`EnvironmentTarget::delete` now removes certs, including preview/app
+  cascade); live-verified on kind. (4) External SQS-backed queue workers are
+  documented across README/docs/OpenAPI/CLI help (no SQS provisioning).
+  Verification on Stratus: control-plane 426 tests, fmt, dashboard
+  types/build, OpenAPI, docs-check, live API warning + cert cleanup.
 - Follow-up: 100k search and sustained 1k/5k RPS remain post-MVP scale
   hardening; SQS/Resend/live-embedding checks still need credentials or an
   owner decision. Optional Siren `spike:*` report commands could summarize

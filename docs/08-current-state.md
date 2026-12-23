@@ -29,6 +29,11 @@
 > 300/600 and restoring it; ETag/304 verified. All temp env/resources/cert
 > secret removed; production healthy; host `/` 9.9 GiB free (was 10 GiB).
 > Local disk `/` ~3.5 GiB free. See `docs/07` Loop 9 for details.
+> Stratus replied (Stratus loop 897, main `7cfe689e` + `acc42544`): rate-limit
+> global ceiling is intended (per-env only tightens), prebuilt-image deploys
+> now warn when no deploy command is set, env-delete cert cleanup is fixed,
+> and SQS-backed workers are documented; acceptance host is still v0.4.0 until
+> the next Stratus release/upgrade.
 > **Next candidate:** none unblocked — remaining work needs an owner decision
 > or credentials (embedding provider + API key, Resend domain/key, SQS
 > choice) or is deferred post-MVP scale hardening (100k search, sustained
@@ -126,7 +131,8 @@ features. Siren already runs on Stratus (Laravel Rust runtime, managed
 pgvector Postgres, Valkey, managed queue, Reverb, one-off commands), so Stratus
 is the validation platform. Do **not** run heavy benchmarks on the shared
 `stratus-acceptance` host (Hetzner CX23, 2 vCPU / 4 GB, ~13 GiB free); the
-gateway also defaults to 50 rps / burst 100 per pod (`gateway.rateLimit`).
+gateway global ceiling defaults to 50 rps / burst 100 per pod
+(`gateway.rateLimit`), and per-environment limits only tighten it.
 
 Order:
 
@@ -171,9 +177,10 @@ Order:
        58.33 s at concurrency 1); record actual time and zero duplicates even
        if the 2 vCPU host misses the 60 s target.
      - Public page load: **50/100/250 RPS sustained 2–5 min** (optional 500 RPS
-       smoke) with `gateway.rateLimit` raised for the test; record p50/p95/p99,
-       errors, memory, ETag/304, and gateway cache hits. Defer sustained
-       1k/5k RPS to a dedicated host as post-MVP scale hardening.
+       smoke) with the gateway global ceiling (`gateway.rateLimit` / Helm) raised
+       for the test; a per-env rate limit alone cannot exceed it. Record
+       p50/p95/p99, errors, memory, ETag/304, and gateway cache hits. Defer
+       sustained 1k/5k RPS to a dedicated host as post-MVP scale hardening.
      - Cold Siren Rust build on a CX23 takes ~17 min with swap (warm ~2 min);
        use a prebuilt image or warm cache where possible.
      - **Done 2026-12-23 (loop 9): reused `stratus-acceptance`** with a
@@ -198,11 +205,15 @@ Order:
 3. **Credential-gated / owner decisions:**
    - Resend provider-level duplicate suppression (verified domain + API key;
      `DeliverNotification` already sends `Idempotency-Key: delivery:<id>`).
-   - SQS comparison: provide AWS/SQS credentials (Stratus v0.4 queue workers
+   - SQS comparison: provide AWS/SQS credentials. Stratus v0.4 queue workers
      support `backend = sqs` via `queue-create --backend sqs --queue-url ...
      --region ... --access-key-id ... --secret-access-key ...`; it attaches to
-     an external SQS queue rather than provisioning one) or drop it and use
-     the Stratus Valkey/database queue benchmark as fan-out evidence.
+     an external SQS queue (credentials in `<queue>-sqs`; operator injects
+     `SQS_QUEUE_URL`, `SQS_REGION`, `QUEUE_BACKEND=sqs`, AWS keys) and does not
+     provision SQS. Stratus main (commits `7cfe689e`, `acc42544`, 2026-12-23)
+     documented this in README/docs/12/16/17/30, CLI help, and OpenAPI. Or drop
+     it and use the Stratus Valkey/database queue benchmark as fan-out
+     evidence.
    - Post-beta backlog (custom domains/TLS, multiple status pages per team,
      Slack/PagerDuty/Datadog integrations, billing, AI drafting) — see
      `docs/project-plan.md` §3.3; do not start without an owner decision.
@@ -239,21 +250,31 @@ Blocked / needs decision or external credentials:
   polling after a 5-second SSE open timeout, so public updates work on Stratus
   without SSE. SSE works directly/local. Preview managed Reverb is opt-in
   (`stratus-cli reverb <env> --enable --allowed-origins <preview-host>`).
-- **Stratus gateway rate limiting:** the gateway's global token bucket
-  (`GATEWAY_RATE_LIMIT_RPS` / `GATEWAY_RATE_LIMIT_BURST`, chart
-  `gateway.rateLimit`, default 50 rps / burst 100 per pod) runs **before** the
-  per-environment `rateLimitPerSecond`/`rateLimitBurst`; raising only the
-  environment limit still returns 429 above the global default. For load tests
-  temporarily raise the gateway deployment env (loop 9 used 300/600 for 100/250
-  RPS, then restored 50/100 and rolled out). The public page also carries
-  `Set-Cookie` (XSRF/session) in responses, so don't assume gateway response
-  caching; ETag/304 works.
-- **Throwaway Stratus env cleanup:** `env-create --image` without a deploy
-  command leaves `deployCommand` empty, so a deploy of a prebuilt image does
-  not run migrations — run `./siren migrate --force` and `db:seed --force` via
-  `env-run`. After `env-delete`, delete any leftover cert-manager
-  `Certificate` and its TLS secret (`stratus-cert-<host>...` in
-  `stratus-system`), then delete the queue/database/cache resources.
+- **Stratus gateway rate limiting (confirmed intended):** the gateway global
+  per-host/client-IP bucket (`GATEWAY_RATE_LIMIT_RPS` /
+  `GATEWAY_RATE_LIMIT_BURST`, chart `gateway.rateLimit`, default 50 rps /
+  burst 100 per pod) is a deliberate **hard ceiling**; per-environment
+  `rateLimitPerSecond`/`rateLimitBurst` only tightens it
+  (`effective = min(global, env)`), so raising the env limit above global has
+  no effect. Stratus documented this in OpenAPI, CLI/MCP help, dashboard
+  hints, chart/README/docs/12/17/30 and gateway comments on main (`7cfe689e` /
+  `acc42544`; Stratus loop 897). For a higher ceiling, raise `gateway.rateLimit`
+  via Helm (loop 9 temporarily raised the gateway deployment env to 300/600
+  for 100/250 RPS, then restored 50/100 and rolled out). The acceptance host
+  is still chart `0.4.0` revision 18 until the next Stratus release/upgrade.
+  The public page also carries `Set-Cookie` (XSRF/session) in responses, so
+  don't assume gateway response caching; ETag/304 works.
+- **Throwaway Stratus env cleanup:** prebuilt-image environments intentionally
+  do not inherit the runtime deploy default (`env-create --image` without
+  `--deploy-command` leaves `deployCommand` empty), so a prebuilt deploy does
+  not run migrations; set `--deploy-command '/usr/local/bin/siren migrate
+  --force'` or run `./siren migrate --force` and `db:seed --force` via
+  `env-run`. Stratus main (`acc42544`) now returns deploy warnings for this
+  and prints them in the CLI; the acceptance host on `0.4.0` does not yet.
+  `env-delete` leaving the cert-manager `Certificate`/TLS secret is fixed on
+  Stratus main (`7cfe689e`); until the acceptance host upgrades, delete
+  `stratus-cert-<host>...` Certificate then Secret in `stratus-system` after
+  `env-delete`, then delete queue/database/cache resources.
 - **Squash merges:** Stratus deploys from `main`; keep PR branches up to date
   and expect a new production deployment after a merge.
 - **Local tests:** `cargo test` requires Postgres/pgvector; the test harness
