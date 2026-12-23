@@ -24,7 +24,7 @@ Planning and Phase 0 material lives in [`docs/`](docs); framework documentation 
 - Bearer-token API guard
 - 10k load-test subscriber seeder and bulk delivery creation
 - Responder console (Inertia + React), services/groups, incident timeline, postmortems + attachments, audit CSV/retention, feature flags, SMS behind a flag, hybrid search + similar incidents, Inertia live props + public SSE fallback
-- 96 passing Rust tests (`cargo test`) plus frontend typecheck/lint/build checks
+- 105 passing Rust tests (`cargo test`) plus frontend typecheck/lint/build checks
 
 ## Setup
 

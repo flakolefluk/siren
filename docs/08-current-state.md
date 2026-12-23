@@ -1,21 +1,22 @@
 # Current state and session handoff
 
-> Snapshot: **2026-12-22** (loop 3). Siren app + Stratus dogfood environment.
+> Snapshot: **2026-12-22** (loop 4). Siren app + Stratus dogfood environment.
 > This file is the source of truth for resuming work after a context
 > compaction or a machine restart.
 >
-> **Compaction handoff:** `main` is clean at the loop-3 commit; Siren runs
+> **Compaction handoff:** `main` is clean at the loop-4 commit; Siren runs
 > **Laravel Rust 0.4.0** with the default team status page at `/` (and
 > explicit `/{team}` pages). Production on Stratus is deployment 27
 > (`siren:manual-27`, commit `2c7a617`) at
 > `https://production.apps.49-12-105-22.sslip.io`; `/up` 200, `/` 200,
 > `/api/version` → `{"laravel":"0.4.0"}`. CI is green on `2c7a617` (Rust +
-> Frontend, **96** Rust tests); loop 3 adds Sentry forwarding and brings the
-> local suite to **98** tests. Sentry is optional: set `SENTRY_DSN` to enable
-> errors/logs/traces, unset/empty is a no-op, and tests force it empty.
-> Local disk is tight (~1.8 GiB free); `target/` ~166 MB plus the shared
-> Cargo build dir. **Next candidate:** pick one unblocked item under **Next
-> loop candidates** below. No in-flight work.
+> Frontend, **96** Rust tests); loop 3 added Sentry forwarding and loop 4
+> added `tests/framework_contract.rs`, bringing the local suite to **105**
+> tests. Sentry is optional: set `SENTRY_DSN` to enable errors/logs/traces,
+> unset/empty is a no-op, and tests force it empty. Local disk is tight
+> (~1.5 GiB free); `target/` ~166 MB plus the shared Cargo build dir.
+> **Next candidate:** pick one unblocked item under **Next loop candidates**
+> below. No in-flight work.
 
 ## Resume checklist
 
@@ -98,19 +99,15 @@ a service). Tests refresh the configured test database. Local dev URLs:
 
 Unblocked, pick one per loop:
 
-1. **Framework contract tests.** Add `tests/framework_contract.rs` covering
-   the routes, models, policies, workflows, health endpoint, and Inertia
-   response contract so future Laravel Rust upgrades have a fast regression
-   gate.
-2. **Reconnect-after-deploy + SSE comparison (Phase 0 E5 residual).** Verify
+1. **Reconnect-after-deploy + SSE comparison (Phase 0 E5 residual).** Verify
    Reverb reconnect after a deploy and compare the public SSE fallback with
    Reverb on a live Stratus preview; record results in `docs/07` and update
    `docs/phase-0-checklist.md`/`docs/mvp-checklist.md`.
-3. **Real embedder seam + relevance harness.** Make the embedder provider
+2. **Real embedder seam + relevance harness.** Make the embedder provider
    pluggable (keep the deterministic local embedder as default), add a
    hand-labeled relevance fixture and a fake-provider test; live provider
    credentials/relevance remain a decision for the owner.
-4. **100k incident search benchmark.** Seed/import 100k incidents locally
+3. **100k incident search benchmark.** Seed/import 100k incidents locally
    with pgvector, measure index build and keyword/semantic/hybrid latency,
    and record the numbers (local Postgres; check disk first).
 

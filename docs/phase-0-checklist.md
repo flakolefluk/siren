@@ -354,7 +354,7 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 
 - [ ] Wait for `0.1.5+`; upgrade in a branch.
 - [ ] Measure compile errors, behavior changes, test failures, docs accuracy.
-- [ ] Add `tests/framework_contract.rs` for routes/models/policies/workflows/Inertia.
+- [x] Add `tests/framework_contract.rs` for routes/models/policies/workflows/Inertia.
 
 ### E9 — Auth and isolation
 

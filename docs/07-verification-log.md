@@ -4,6 +4,28 @@
 > `docs/08-current-state.md` and `docs/19-verification-index.md`. Keep each
 > entry short: what shipped, how it was verified, and any follow-up.
 
+## Loop 4 — Framework contract tests (2026-12-22)
+
+- Added `tests/framework_contract.rs` with **7** upgrade-contract tests:
+  `route:list --json` assertions for the web/API/channel/workflow/fallback
+  routes plus `/up` and `/api/version` health checks; model factories,
+  filters, `update!`, deletes, and `Membership::role_for`; direct
+  `IncidentPolicy`/`ServicePolicy`/`TeamPolicy` allow/deny decisions for
+  owners, viewers, and outsiders; `IncidentLifecycle` start, step, sleep,
+  wait, resume, and retry counts; `queue::fake()` dispatch of
+  `DeliverNotification` onto the `notifications` queue; Inertia shared props,
+  component props, and partial reloads; and web/JSON validation error
+  contracts.
+- Verification: `cargo fmt --check`, `cargo clippy --offline --all-targets --
+  -D warnings`, `npm run types:check`, and `npm run check` passed. Full `cargo
+  test` passed **105** tests (98 existing + 7 new). Because local disk was
+  tight (~1.5 GiB free), test targets were run one at a time with
+  `CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_TEST_STRIP=symbols` and linked
+  binaries removed after each target. No user-visible behavior changed, so no
+  live server verification was needed.
+- Follow-up: next candidate is the reconnect-after-deploy + SSE comparison
+  (needs a live Stratus preview).
+
 ## Loop 3 — Sentry error forwarding (2026-12-22)
 
 - Added `sentry = 0.49` (with `tracing`) and `tracing-subscriber`; new
