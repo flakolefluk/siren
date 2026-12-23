@@ -1,14 +1,15 @@
 # Current state and session handoff
 
-> Snapshot: **2026-12-23** (loop 10). Siren app + Stratus dogfood environment.
+> Snapshot: **2026-12-23** (loop 11). Siren app + Stratus dogfood environment.
 > This file is the source of truth for resuming work after a context
 > compaction or a machine restart.
 >
-> **Compaction handoff:** `main` is clean at the loop-10 commit; local `main`
-> is ahead of `origin/main` by loops 3–10 (Sentry, contract tests, embedder
+> **Compaction handoff:** `main` is clean at the loop-11 commit; local `main`
+> is ahead of `origin/main` by loops 3–11 (Sentry, contract tests, embedder
 > seam/relevance harness, SSE catch-up + runtime Reverb config, status page
 > polling fallback, public SSE browser harness, modest Stratus validation,
-> OpenCode Go embedder + live relevance evaluation).
+> OpenCode Go embedder + live relevance evaluation, stable Resend idempotency
+> key transport).
 > Siren runs **Laravel Rust 0.4.0**, with runtime `window.__SIREN_REVERB__`
 > from `REVERB_*` env in the Inertia root view. Production on Stratus is
 > deployment 28 (`siren:manual-28`, commit `2343833`) at
@@ -18,8 +19,9 @@
 > (`/status-version` + page polling when SSE is buffered) with CI green
 > (Rust + Frontend), then was closed and its preview/branch removed; it is not
 > merged, so production does not yet have `/status-version`. Local suite is
-> **115** Rust tests (loop 10 ran `search_relevance` 7 + `framework_contract` 8
-> + fmt/clippy; full suite not re-run due tight disk); the browser harness
+> **116** Rust tests (loop 11 ran `resend_idempotency` 1 + `delivery_idempotency`
+> 1 + fmt/clippy; loop 10 ran `search_relevance` 7 + `framework_contract` 8);
+> full suite not re-run due tight disk; the browser harness
 > `scripts/status-sse-browser.mjs` (`npm run test:status-browser`) passed
 > locally against `127.0.0.1:8019`.
 > **Loop 9 (2026-12-23):** modest MVP validation ran on `stratus-acceptance`
@@ -46,10 +48,17 @@
 > semantic 1.00/1.00, hybrid 1.00/1.00; ~0.6 s/query live embedding latency;
 > billing source `go`. New provider/command is local main only, not yet on
 > Stratus production. Local disk is very tight (~0.9 GiB free).
-> **Next candidate:** none unblocked — remaining work needs an owner decision
-> or credentials (Resend domain/key + stable-idempotency fix, SQS choice) or
-> is deferred post-MVP scale hardening (100k search, sustained 1k/5k RPS on
-> a dedicated host). No in-flight work.
+> **Loop 11 (2026-12-23):** Siren now overrides the `resend` mail driver with
+> `src/services/resend.rs`, using the message's `Idempotency-Key` header
+> (`delivery:<id>`) as the HTTP idempotency key on `POST /emails` and filtering
+> it from email headers; falls back to `email.id()`, rejects attachments.
+> Mocked retry test proves 500 → retry sends the same key and delivery stays
+> Pending until success. Live Resend duplicate suppression still needs a
+> verified domain + API key.
+> **Next candidate:** none unblocked — remaining work needs credentials
+> (Resend domain/key for live retry check, SQS choice/creds) or is deferred
+> post-MVP scale hardening (100k search, sustained 1k/5k RPS on a dedicated
+> host). No in-flight work.
 
 ## Resume checklist
 
@@ -231,14 +240,14 @@ Order:
    numbers.
 3. **Credential-gated / owner decisions:**
    - Resend provider-level duplicate suppression (verified domain + API key).
-     Caveat found 2026-12-23: `DeliverNotification`'s
-     `Message::header("Idempotency-Key", delivery:<id>)` is sent as an email
-     header, while Laravel Rust's Resend transport uses `email.id()` (fresh
-     uuid7 per `send`) as the HTTP `Idempotency-Key`; a retried Siren job that
-     rebuilds the `Message` gets a new key, so provider-level suppression needs
-     a code change too (e.g. queue the mail through the framework so the
-     encrypted email/id is stable, or add stable-id support) plus the Resend
-     key/domain.
+     Code fixed in loop 11: `src/services/resend.rs` overrides the built-in
+     `resend` driver, sends the message's `Idempotency-Key` header
+     (`delivery:<id>`) as the HTTP `Idempotency-Key` on `POST /emails`, and
+     filters it out of email headers (falls back to `email.id()`, rejects
+     attachments). Mocked retry test passes. Remaining: verified Resend
+     domain + API key (set `MAIL_MAILER=resend`, `RESEND_API_KEY`,
+     `MAIL_FROM_ADDRESS` on a throwaway Stratus env), trigger a retry/duplicate
+     delivery and confirm one provider send; record evidence.
    - SQS comparison: provide AWS/SQS credentials. Stratus v0.4 queue workers
      support `backend = sqs` via `queue-create --backend sqs --queue-url ...
      --region ... --access-key-id ... --secret-access-key ...`; it attaches to
@@ -259,14 +268,15 @@ acceptance evidence.
 
 Unblocked, pick one per loop:
 
-- None currently unblocked. Modest Stratus validation (loop 9) and live
-  OpenCode Go relevance evaluation (loop 10) are complete; remaining checks
-  need owner decisions/credentials or are deferred scale hardening.
+- None currently unblocked. Modest Stratus validation (loop 9), live OpenCode
+  Go relevance evaluation (loop 10), and the stable Resend idempotency-key
+  code fix (loop 11) are complete; remaining checks need credentials or are
+  deferred scale hardening.
 
 Blocked / needs decision or external credentials:
 
-- Resend provider-level duplicate suppression (verified domain + API key, plus
-  the stable per-delivery email id/idempotency-key fix noted above).
+- Resend live duplicate-suppression verification (verified domain + API key;
+  the Siren stable HTTP idempotency-key fix is done and mocked-tested).
 - SQS comparison (AWS/SQS credentials or drop in favor of Stratus Valkey
   queue fan-out evidence from loop 9).
 - Optional scale hardening: 100k incident search and sustained 1k/5k RPS on a

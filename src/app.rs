@@ -42,6 +42,16 @@ pub fn configure() -> ApplicationBuilder {
             );
         })
         .with_services(|app| {
+            app.mail().extend("resend", async |_app, definition| {
+                let laravel::config::mail::MailerConfig::Resend(settings) = definition.config() else {
+                    return Err(laravel::Error::msg(
+                        "the resend driver requires the resend mailer configuration",
+                    ));
+                };
+
+                Ok(crate::services::resend::ResendTransport::new(settings.clone()))
+            });
+
             app.singleton_as(async |app| {
                 let section = app.config().section::<Embeddings>();
 

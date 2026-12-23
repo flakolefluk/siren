@@ -4,6 +4,31 @@
 > `docs/08-current-state.md` and `docs/19-verification-index.md`. Keep each
 > entry short: what shipped, how it was verified, and any follow-up.
 
+## Loop 11 — Stable Resend idempotency key across delivery retries (2026-12-23)
+
+- Added `src/services/resend.rs` implementing `laravel::mail::Transport` and
+  overrode the built-in `resend` driver in `src/app.rs` via
+  `app.mail().extend("resend", ...)` using the `MailerConfig::Resend` settings
+  (key, endpoint, timeout). It sends `POST {endpoint}/emails` with the message's
+  `Idempotency-Key` header (`delivery:<id>`, already set by
+  `DeliverNotification`) as the **HTTP** `Idempotency-Key`, filters that header
+  out of the email-header payload, and falls back to `email.id()` when absent.
+  Supports from/to/cc/bcc/reply_to/subject/html/text/custom headers/tags;
+  rejects missing API key and unsupported attachments; non-2xx goes through
+  `ensure_successful` so queued retry classification is unchanged.
+- Tests: new `tests/resend_idempotency.rs` — **1 passed**: app configured with
+  `MAIL_MAILER=resend` + `RESEND_API_KEY=re_test_key`; fake Resend returns 500
+  then 200; `DeliverNotification` attempt 1 fails and leaves the delivery
+  `Pending`; attempt 2 succeeds; both recorded HTTP requests to
+  `https://api.resend.com/emails` carry the same
+  `idempotency-key: delivery:<id>` header, the internal header is absent from
+  the JSON `headers`, and the delivery becomes `Sent`. Existing
+  `tests/delivery_idempotency.rs` — 1 passed. `cargo fmt --check`;
+  `cargo clippy --all-targets -- -D warnings`.
+- Follow-up: live provider-level duplicate suppression still needs a verified
+  Resend domain + API key; run the retry/duplicate check on a throwaway Stratus
+  env and record evidence. Full suite not re-run due tight local disk.
+
 ## Loop 10 — OpenCode Go embeddings + live relevance evaluation (2026-12-23)
 
 - Added the `opencode-go` embedder in `src/services/embeddings.rs`:

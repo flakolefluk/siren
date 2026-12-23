@@ -62,9 +62,11 @@ Modest MVP validation on Stratus completed in loop 9 (10k pgvector search,
 10k managed-queue fan-out, and 50/100/250 RPS HTTPS public-page runs with
 ETag/304). Loop 10 added the OpenCode Go embedder (`text-embedding-3-small`)
 and live relevance evaluation (keyword 0.55, semantic 1.00, hybrid 1.00
-recall@3). What is still open: provider-level SQS/Cloud and Resend checks,
-and larger dedicated-host scale runs (100k search, sustained 1k/5k RPS).
-See
+recall@3). Loop 11 fixed the Resend transport to send the stable per-delivery
+`Idempotency-Key` as the HTTP key (mocked retry test passes); live Resend
+verification still needs a verified domain + API key. What is still open:
+provider-level SQS/Cloud and live Resend checks, and larger dedicated-host
+scale runs (100k search, sustained 1k/5k RPS). See
 [`docs/08-current-state.md`](08-current-state.md) for the live candidate list
 and [`mvp-checklist.md`](mvp-checklist.md) for MVP status.
 

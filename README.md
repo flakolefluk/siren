@@ -183,7 +183,7 @@ needed, commits, updates the handoff, and stops.
 ## Caveats
 
 - The public page snapshot is cached for 10 seconds with ETag/304 revalidation; `Last-Modified` is not implemented.
-- Email defaults to the `log` mailer; configure Resend/SES for real delivery. Provider-level duplicate suppression has not been verified against Resend yet.
+- Email defaults to the `log` mailer; configure Resend/SES for real delivery. `DeliverNotification` sets a stable `Idempotency-Key: delivery:<id>` header, and Siren's Resend transport (`src/services/resend.rs`) sends that as the HTTP idempotency key across retries (mocked-tested); live provider-level duplicate suppression still needs a verified Resend domain + API key.
 - SMS defaults to `log`; Telnyx delivery is behind the `sms_notifications` feature flag.
 - Sentry error/log forwarding is enabled by setting `SENTRY_DSN` and is a no-op when unset; OTLP tracing is wired via the `opentelemetry` feature.
 - Search keeps a deterministic local embedder by default; `EMBEDDING_PROVIDER=opencode-go` uses OpenCode Go `text-embedding-3-small` via `OPENCODE_API_KEY`. The 12-incident/20-query relevance harness runs in tests and via `spike:search-relevance` (live OpenCode Go: keyword 0.55, semantic 1.00, hybrid 1.00 recall@3); real query embeddings add external API latency (~0.6 s/query from local dev).

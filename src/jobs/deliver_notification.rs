@@ -48,7 +48,7 @@ impl DeliverNotification {
                         Message::new()
                             .subject(format!("{}: {:?}", incident.title, update.status))
                             .text(format!("{}\n\n{}", incident.title, update.body))
-                            // Stable across retries so a provider can deduplicate.
+                            // Stable across retries; the Resend transport sends it as the HTTP key.
                             .header("Idempotency-Key", format!("delivery:{}", delivery.id)),
                     )
                     .await?;
