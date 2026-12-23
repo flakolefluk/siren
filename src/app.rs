@@ -5,7 +5,7 @@ use sentry_sdk::integrations::tracing::{ErrorLayer, LogLayer, SpanLayer};
 use tracing_subscriber::Layer;
 use tracing_subscriber::filter::LevelFilter;
 
-use crate::config::services::{Embeddings, Sentry, Sms};
+use crate::config::services::{Embeddings, ReverbClient, Sentry, Sms};
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
 use crate::models::User;
 use crate::routes;
@@ -26,6 +26,20 @@ pub fn configure() -> ApplicationBuilder {
                     .layer(LogLayer::new().with_filter(LevelFilter::INFO))
                     .layer(ErrorLayer::new().with_filter(LevelFilter::ERROR));
             }
+        })
+        .with_views(|views, config| {
+            let reverb = config.section::<ReverbClient>();
+
+            views.share(
+                "reverb",
+                serde_json::json!({
+                    "key": reverb.key.clone().unwrap_or_default(),
+                    "wsHost": reverb.host,
+                    "wsPort": reverb.port,
+                    "wssPort": reverb.port,
+                    "forceTLS": reverb.scheme == "https",
+                }),
+            );
         })
         .with_services(|app| {
             app.singleton_as(async |app| {

@@ -23,6 +23,19 @@ pub struct Audit {
 }
 
 #[derive(Debug, Clone, Section)]
+pub struct ReverbClient {
+    /// Key the browser uses to open a Reverb connection.
+    #[env("REVERB_APP_KEY")]
+    pub key: Option<String>,
+    #[env("REVERB_HOST", default = "localhost")]
+    pub host: String,
+    #[env("REVERB_PORT", default = 8080)]
+    pub port: u16,
+    #[env("REVERB_SCHEME", default = "http")]
+    pub scheme: String,
+}
+
+#[derive(Debug, Clone, Section)]
 pub struct Sms {
     /// `log` (default) or `telnyx`.
     #[env("SMS_SENDER", default = "log")]

@@ -11,6 +11,9 @@
         {{ inertia_head }}
     </head>
     <body class="antialiased">
+        <script>
+            window.__SIREN_REVERB__ = {{ reverb|js }};
+        </script>
         {{ inertia }}
     </body>
 </html>

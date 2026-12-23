@@ -240,6 +240,21 @@ async fn inertia_pages_render_shared_props_and_partial_reloads(app: Application)
 }
 
 #[laravel::test]
+async fn inertia_root_view_exposes_runtime_reverb_config(app: Application) -> laravel::Result<()> {
+    let team = Team::factory().create().await?;
+    let owner = member(team.id, Role::Owner).await?;
+
+    let page = app.get("/app/incidents").acting_as(&owner).await;
+    page.assert_ok()
+        .assert_see("window.__SIREN_REVERB__")
+        .assert_see(r#"\u0022wsHost\u0022:\u0022localhost\u0022"#)
+        .assert_see(r#"\u0022wsPort\u0022:8080"#)
+        .assert_see(r#"\u0022forceTLS\u0022:false"#);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn validation_errors_follow_web_and_json_contracts(app: Application) -> laravel::Result<()> {
     app.post("/register")
         .from("/register")
