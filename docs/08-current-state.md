@@ -142,6 +142,25 @@ Order:
      managed Reverb.
    - Record results in `docs/07-verification-log.md`, delete the temporary
      server and Stratus resources, and confirm disk headroom.
+   - **Modest CX23 variant (2026-12-23):** if a dedicated larger host is not
+     wanted, the MVP evidence can be scaled down to fit a CX23 (2 vCPU / 4 GB
+     + 2 GiB swap, 40 GB): a temporary CX23 costs $0.0104/hr + $0.001/hr IPv4
+     (~$0.09 for 8 hours), or use a throwaway app/env on `stratus-acceptance`
+     for $0 (shared host; short off-peak runs, no production impact).
+     - Search: **10k incidents** on managed pgvector Postgres (10k × 1536 f32
+       ≈ 61 MB; local baseline 10k import 53s, keyword 94.6 ms / semantic
+       23.5 ms / hybrid 156.4 ms). This is the Phase 0 E6 gate; **100k** is
+       scale hardening and can stay deferred/post-MVP.
+     - Fan-out: **10k subscribers** on Stratus managed Valkey queue + workers
+       (log mailer, concurrency 4/8; local baseline 9.22 s at concurrency 4,
+       58.33 s at concurrency 1); record actual time and zero duplicates even
+       if the 2 vCPU host misses the 60 s target.
+     - Public page load: **50/100/250 RPS sustained 2–5 min** (optional 500 RPS
+       smoke) with `gateway.rateLimit` raised for the test; record p50/p95/p99,
+       errors, memory, ETag/304, and gateway cache hits. Defer sustained
+       1k/5k RPS to a dedicated host as post-MVP scale hardening.
+     - Cold Siren Rust build on a CX23 takes ~17 min with swap (warm ~2 min);
+       use a prebuilt image or warm cache where possible.
 2. **Real embedding provider** (unblocked code work; provider/model choice +
    API key still an owner decision): implement e.g. OpenAI
    `text-embedding-3-small` (1536 dims, matching the pgvector schema) behind
