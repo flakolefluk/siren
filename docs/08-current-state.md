@@ -203,8 +203,15 @@ Order:
    command/harness entry point, and run `tests/fixtures/search_relevance.json`
    on Stratus.
 3. **Credential-gated / owner decisions:**
-   - Resend provider-level duplicate suppression (verified domain + API key;
-     `DeliverNotification` already sends `Idempotency-Key: delivery:<id>`).
+   - Resend provider-level duplicate suppression (verified domain + API key).
+     Caveat found 2026-12-23: `DeliverNotification`'s
+     `Message::header("Idempotency-Key", delivery:<id>)` is sent as an email
+     header, while Laravel Rust's Resend transport uses `email.id()` (fresh
+     uuid7 per `send`) as the HTTP `Idempotency-Key`; a retried Siren job that
+     rebuilds the `Message` gets a new key, so provider-level suppression needs
+     a code change too (e.g. queue the mail through the framework so the
+     encrypted email/id is stable, or add stable-id support) plus the Resend
+     key/domain.
    - SQS comparison: provide AWS/SQS credentials. Stratus v0.4 queue workers
      support `backend = sqs` via `queue-create --backend sqs --queue-url ...
      --region ... --access-key-id ... --secret-access-key ...`; it attaches to
@@ -233,7 +240,8 @@ Blocked / needs decision or external credentials:
 
 - Real embedding provider choice + API key (live relevance evaluation;
   adapter code can follow the choice).
-- Resend provider-level duplicate suppression (verified domain + API key).
+- Resend provider-level duplicate suppression (verified domain + API key, plus
+  the stable per-delivery email id/idempotency-key fix noted above).
 - SQS comparison (AWS/SQS credentials or drop in favor of Stratus Valkey
   queue fan-out evidence from loop 9).
 - Optional scale hardening: 100k incident search and sustained 1k/5k RPS on a
