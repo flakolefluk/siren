@@ -35,7 +35,7 @@ Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, `APP_KEY`, `DATABASE_URL
   OTEL_EXPORTER_OTLP_ENDPOINT=https://otlp.example.com
   ```
   Sentry accepts OTLP; set `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` and `OTEL_EXPORTER_OTLP_TRACES_HEADERS` instead when exporting directly to it.
-- **Errors:** the error handler logs server failures at `error`. To forward them to Sentry, add the `sentry` crate (with `tracing`) and initialize it in a `booted` hook, as shown in the framework logging guide.
+- **Errors:** the error handler logs server failures at `error`. Set `SENTRY_DSN` to forward errors, logs, and panic reports to Sentry; leaving it empty or unset disables the integration with no outbound traffic. Server failures are captured as Sentry error events, `info`+ logs and trace spans are forwarded through the Sentry tracing layers, and `SENTRY_TRACES_SAMPLE_RATE` (0.0–1.0, default `0.0`) controls trace sampling. The SDK also honors `SENTRY_ENVIRONMENT` and `SENTRY_RELEASE` when set. Tenant and request context stay attached to the forwarded logs. Tests force `SENTRY_DSN` empty so they never call out.
 - **Queues:** `./siren queue:failed`, `queue:retry`, `queue:forget`, and `queue:flush` inspect and replay failed jobs.
 
 ## Backups

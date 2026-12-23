@@ -58,9 +58,9 @@ dogfoods on Stratus:
 - **96 passing Rust tests**; frontend typecheck/lint/build checks in CI
 - Stratus production deployment and PR previews + comments verified (PR #5, deployment 27)
 
-What is still open: Sentry error forwarding (optional/partial), provider-level
-SQS/Cloud and Resend checks, real embedding provider/relevance, reconnect-after-
-deploy/SSE comparison, and dedicated load-test runs. See
+What is still open: provider-level SQS/Cloud and Resend checks, real embedding
+provider/relevance, reconnect-after-deploy/SSE comparison, and dedicated
+load-test runs. See
 [`docs/08-current-state.md`](08-current-state.md) for the live candidate list
 and [`mvp-checklist.md`](mvp-checklist.md) for MVP status.
 

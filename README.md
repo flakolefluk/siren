@@ -174,7 +174,7 @@ needed, commits, updates the handoff, and stops.
 - The public page snapshot is cached for 10 seconds with ETag/304 revalidation; `Last-Modified` is not implemented.
 - Email defaults to the `log` mailer; configure Resend/SES for real delivery. Provider-level duplicate suppression has not been verified against Resend yet.
 - SMS defaults to `log`; Telnyx delivery is behind the `sms_notifications` feature flag.
-- Sentry error forwarding is optional/partial; OTLP tracing is wired via the `opentelemetry` feature.
+- Sentry error/log forwarding is enabled by setting `SENTRY_DSN` and is a no-op when unset; OTLP tracing is wired via the `opentelemetry` feature.
 - Search uses a deterministic local embedder in dev; a real provider and relevance evaluation remain pending.
 - `laravel-rust 0.4.0` is beta; pin it and expect breaking changes.
 

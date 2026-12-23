@@ -4,6 +4,32 @@
 > `docs/08-current-state.md` and `docs/19-verification-index.md`. Keep each
 > entry short: what shipped, how it was verified, and any follow-up.
 
+## Loop 3 — Sentry error forwarding (2026-12-22)
+
+- Added `sentry = 0.49` (with `tracing`) and `tracing-subscriber`; new
+  `src/services/sentry.rs` parses `SENTRY_DSN` from the `Sentry` config
+  section, initializes Sentry only for a valid non-empty DSN, and logs a
+  warning instead of panicking on an invalid one. Added
+  `SENTRY_TRACES_SAMPLE_RATE` (default `0.0`, validated to `0.0..=1.0`).
+- `src/app.rs` registers Sentry's `SpanLayer` (`DEBUG`), `LogLayer` (`INFO`),
+  and `ErrorLayer` (`ERROR`, so framework 5xx errors become Sentry issues)
+  only when a valid DSN is configured, and resolves the `SentryGuard` in the
+  `booted` hook so the guard lives in the container and flushes on shutdown.
+  `src/testing.rs` forces `SENTRY_DSN=""` so tests stay offline.
+- Updated `.env.example`, `docs/operations.md`, `docs/mvp-checklist.md`,
+  `README.md`, and `docs/README.md`; marked Sentry forwarding complete.
+- Verification: `cargo fmt --check`, `cargo clippy --offline --all-targets --
+  -D warnings`, `npm run types:check`, and `npm run check` passed. Full `cargo
+  test` passed **98** tests (including 2 new tests in `tests/sentry.rs` for
+  missing and invalid DSNs being no-ops with no Sentry client). Because the
+  local disk is tight, test targets were run one at a time with
+  `CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_TEST_STRIP=symbols` and linked
+  binaries removed after each target.
+- Live verification: local binary migrated and seeded a fresh local Postgres,
+  ran on `127.0.0.1:8017` with empty `SENTRY_DSN` (`/up` 200, `/` 200), and
+  `SENTRY_DSN=not-a-dsn ./siren route:list` exited 0 with the invalid-DSN
+  warning. Stopped the server and removed temp files afterwards.
+
 ## Loop 2 — Loop harness and docs refresh (2026-12-22)
 
 - Added the Siren loop contract: `AGENTS.md` **Working in loops**, context

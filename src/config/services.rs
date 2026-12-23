@@ -4,6 +4,8 @@ use laravel::config::Section;
 pub struct Sentry {
     #[env("SENTRY_DSN")]
     pub dsn: Option<String>,
+    #[env("SENTRY_TRACES_SAMPLE_RATE", default = 0.0)]
+    pub traces_sample_rate: f32,
 }
 
 #[derive(Debug, Clone, Section)]

@@ -90,6 +90,6 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 - [x] Health check at `/up`
 - [x] Structured JSON logs with request/job/workflow correlation
 - [x] OpenTelemetry traces (feature enabled; configure OTEL_*)
-- [~] Sentry error forwarding (optional crate; documented in docs/operations.md)
+- [x] Sentry error forwarding behind optional `SENTRY_DSN` (no-op when unset)
 - [x] Failed-job CLI (`queue:failed/retry/forget/flush`)
 - [x] Backup/restore runbook
