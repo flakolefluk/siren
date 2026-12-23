@@ -4,6 +4,52 @@
 > `docs/08-current-state.md` and `docs/19-verification-index.md`. Keep each
 > entry short: what shipped, how it was verified, and any follow-up.
 
+## Loop 6 — SSE reconnect catch-up + runtime Reverb config (2026-12-22)
+
+- Public status pages now embed `data-status-version`; the `/events` SSE stream
+  sends the current version as soon as a client connects, and the client
+  reloads only when that version differs. A browser that reconnects after a
+  deploy or disconnect catches up on updates it missed instead of waiting for
+  the next incident change.
+- Added `ReverbClient` config (`REVERB_APP_KEY/HOST/PORT/SCHEME`) shared to the
+  Inertia root view as `window.__SIREN_REVERB__`; `resources/js/app.tsx` spreads
+  it into `configureEcho`. Stratus builds do not receive `VITE_REVERB_*` at
+  build time (the production bundle had `key: void 0`), so the browser now gets
+  the runtime host/key from the server.
+- Tests: extended `tests/status_page.rs` (embedded version, initial SSE event
+  matches it, version changes after an update) and added a runtime Reverb root
+  view contract to `tests/framework_contract.rs`; full suite **110** tests.
+- Verification: `cargo fmt --check`, `cargo clippy --offline --all-targets --
+  -D warnings`, `npm run types:check`, `npm run check`, and `npm run build`
+  passed. Full `cargo test` passed **110** tests across 31 targets (one target
+  at a time with `CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_TEST_STRIP=symbols`;
+  linked binaries removed after each target).
+- Live Stratus preview (PR #6, `https://pr-6.apps.49-12-105-22.sslip.io`,
+  commit `0608a7d`): `/up` 200, `/` 200 with
+  `data-status-version="2026-12-21T13:36:30.810439Z"`, `/api/version` →
+  `{"laravel":"0.4.0"}`, `/events?once=1` 200 with the matching version. After
+  logging in, `/app` root view carried `window.__SIREN_REVERB__` with
+  `wsHost=ws.siren-pr-6.apps...`, port 443, TLS, and a 32-char runtime key.
+  Enabled managed Reverb on the preview; a WebSocket client opened in **696 ms**,
+  `connection_established` in **703 ms**, and `status-page.1` subscribed in
+  **942 ms**.
+- Live comparison: the Stratus gateway buffers long-lived SSE responses:
+  `GET /events` returned **0 bytes over 17 s** (no headers or initial event),
+  while `/events?once=1` returned 200 only when the stream closed. Managed
+  Reverb delivers over the same host normally. Locally (direct server, queue
+  worker running), an incident update reached Reverb in **~0.75 s** after
+  command start versus **~4.0 s** for SSE's 5-second poll; direct SSE initial
+  event and reconnect work. Treat Reverb as primary on Stratus and SSE as the
+  local/self-hosted fallback until the gateway streams SSE.
+- Reconnect-after-deploy: an Echo/pusher WebSocket client to the preview's
+  managed Reverb stayed open and subscribed across deployment 33 (commit
+  `0608a7d`, image `manual-33`; pongs at 60s intervals throughout the build and
+  rollout, no close). Managed Reverb is independent of the app Deployment, so
+  app deploys do not drop sockets; when a connection does drop, the probe
+  reconnected in **1.897 s** (Inertia 3.11 also refreshes live props on
+  transport reconnect). Preview and its Reverb resource are removed after
+  verification.
+
 ## Loop 5 — Pluggable embedder seam + relevance harness (2026-12-22)
 
 - Added `async-trait` and a swappable `Embedder` trait in

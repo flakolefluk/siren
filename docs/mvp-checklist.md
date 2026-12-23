@@ -57,7 +57,8 @@ Legend: `[x]` done and covered by tests, `[~]` partial, `[ ]` not started.
 - [x] Public status page broadcast over Reverb
 - [x] Private team channel with membership authorization
 - [x] Inertia live props for the responder incident page
-- [x] SSE fallback for the public status page
+- [x] SSE fallback for the public status page (reloads on reconnect/catch-up; live streaming is buffered by the Stratus gateway — see `docs/07`)
+- [x] Runtime browser Reverb config injected from server `REVERB_*` env
 
 ## Search and memory
 

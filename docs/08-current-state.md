@@ -1,24 +1,24 @@
 # Current state and session handoff
 
-> Snapshot: **2026-12-22** (loop 5). Siren app + Stratus dogfood environment.
+> Snapshot: **2026-12-22** (loop 6). Siren app + Stratus dogfood environment.
 > This file is the source of truth for resuming work after a context
 > compaction or a machine restart.
 >
-> **Compaction handoff:** `main` is clean at the loop-5 commit; Siren runs
-> **Laravel Rust 0.4.0** with the default team status page at `/` (and
-> explicit `/{team}` pages). Production on Stratus is deployment 27
-> (`siren:manual-27`, commit `2c7a617`) at
+> **Compaction handoff:** `main` is clean at the loop-6 commit; local `main`
+> is ahead of `origin/main` by loops 3–6 (Sentry, contract tests, embedder
+> seam/relevance harness, SSE catch-up + runtime Reverb config). Siren runs
+> **Laravel Rust 0.4.0**, with runtime `window.__SIREN_REVERB__` from
+> `REVERB_*` env in the Inertia root view. Production on Stratus is deployment
+> 28 (`siren:manual-28`, commit `2343833`) at
 > `https://production.apps.49-12-105-22.sslip.io`; `/up` 200, `/` 200,
-> `/api/version` → `{"laravel":"0.4.0"}`. CI is green on `2c7a617` (Rust +
-> Frontend, **96** Rust tests); loop 3 added Sentry forwarding, loop 4 added
-> `tests/framework_contract.rs`, and loop 5 added a swappable `Embedder`
-> provider seam (`EMBEDDING_PROVIDER`, default `local`) plus a 12-incident /
-> 20-query hand-labeled relevance fixture and harness, bringing the local
-> suite to **108** tests. Sentry is optional: set `SENTRY_DSN` to enable
-> errors/logs/traces, unset/empty is a no-op, and tests force it empty. Local
-> snapshot clears Cargo incremental cache); `target/` ~237 MB plus the shared Cargo build dir. **Next candidate:**
-> reconnect-after-deploy + SSE comparison (live Stratus preview). No in-flight
-> work.
+> `/api/version` → `{"laravel":"0.4.0"}`, managed Reverb enabled at
+> `ws.apps.49-12-105-22.sslip.io`. PR #6 preview verification succeeded
+> (deployment 33, image `manual-33`) and the preview/Reverb were removed; CI is
+> green on `2343833` (Rust + Frontend, **96** Rust tests; local suite now
+> **110** tests after loops 4–6). Disk is tight: host ~0.9 GiB free, Docker VM
+> ~0.5 GiB free; keep test binaries clean. **Next candidate:** status page
+> polling fallback for the Stratus-buffered SSE path (unblocked, see below);
+> 100k search benchmark remains blocked by disk. No in-flight work.
 
 ## Resume checklist
 
@@ -101,13 +101,19 @@ a service). Tests refresh the configured test database. Local dev URLs:
 
 Unblocked, pick one per loop:
 
-1. **Reconnect-after-deploy + SSE comparison (Phase 0 E5 residual).** Verify
-   Reverb reconnect after a deploy and compare the public SSE fallback with
-   Reverb on a live Stratus preview; record results in `docs/07` and update
-   `docs/phase-0-checklist.md`/`docs/mvp-checklist.md`.
+1. **Status page polling fallback for buffered SSE gateways.** The Stratus
+   gateway buffers long-lived `/events` responses, so add a lightweight
+   status-version endpoint (or periodic `/events?once=1` check) and have the
+   public page poll when SSE does not open promptly; verify on a Stratus
+   preview alongside Reverb.
 2. **100k incident search benchmark.** Seed/import 100k incidents locally
    with pgvector, measure index build and keyword/semantic/hybrid latency,
-   and record the numbers (local Postgres; check disk first).
+   and record the numbers (local Postgres; check disk first). **Disk check
+   2026-12-22:** not feasible until local space is freed — 100k × 1536 f32
+   vectors + HNSW > 1.2 GiB, host has ~0.9 GiB free and Docker VM ~0.5 GiB.
+3. **Public SSE catch-up browser harness.** The server version contract and
+   reconnect behavior are covered by Rust tests + local probe; a
+   Playwright/browser test could exercise the actual EventSource reconnect.
 
 Blocked / needs decision or external credentials:
 
@@ -122,6 +128,12 @@ Blocked / needs decision or external credentials:
 
 ## Gotchas
 
+- **Realtime on Stratus:** browser live props read `window.__SIREN_REVERB__`
+  injected from runtime `REVERB_*` (Stratus builds do not receive
+  `VITE_REVERB_*` at build time). Managed Reverb connections survive app
+  deploys. The Stratus gateway buffers long-lived SSE `/events` responses
+  (0 bytes/17s); SSE works directly/local. Preview managed Reverb is opt-in
+  (`stratus-cli reverb <env> --enable --allowed-origins <preview-host>`).
 - **Squash merges:** Stratus deploys from `main`; keep PR branches up to date
   and expect a new production deployment after a merge.
 - **Local tests:** `cargo test` requires Postgres/pgvector; the test harness

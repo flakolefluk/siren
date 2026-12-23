@@ -24,7 +24,7 @@ Planning and Phase 0 material lives in [`docs/`](docs); framework documentation 
 - Bearer-token API guard
 - 10k load-test subscriber seeder and bulk delivery creation
 - Responder console (Inertia + React), services/groups, incident timeline, postmortems + attachments, audit CSV/retention, feature flags, SMS behind a flag, hybrid search + similar incidents, Inertia live props + public SSE fallback
-- 105 passing Rust tests (`cargo test`) plus frontend typecheck/lint/build checks
+- 110 passing Rust tests (`cargo test`) plus frontend typecheck/lint/build checks
 
 ## Setup
 
@@ -110,7 +110,7 @@ REVERB_CHANNEL=status-page.1 node scripts/reverb-probe.mjs
 # publish an update from the console or API; the client prints IncidentUpdated
 ```
 
-Reverb is local-only in dev; production uses Stratus-managed Reverb. See [`docs/operations.md`](docs/operations.md).
+Reverb is local-only in dev; production uses Stratus-managed Reverb. Browser live props read `window.__SIREN_REVERB__` injected from the runtime `REVERB_*` env, so works even though Stratus builds do not receive `VITE_REVERB_*` at build time. The public SSE `/events` stream works directly/local, but the Stratus gateway buffers long-lived responses (see `docs/07-verification-log.md` loop 6). See [`docs/operations.md`](docs/operations.md).
 
 1k connection load probe:
 

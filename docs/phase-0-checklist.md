@@ -234,7 +234,7 @@ GET  /api/incidents/1 (other team token)    404
 | E2 | Public page throughput | **Partial** | Local `ab` after snapshot caching: 5,000 requests, 50 concurrent, **3,006 req/s**, p95 **23 ms**, p99 **27 ms**, 0 failures; RSS ~56 MB. Also 10,000 requests at 100 concurrent: 2,780 req/s, p95 66 ms. Needs Laravel Cloud 1k/5k sustained run and ETag |
 | E3 | Workflow crash semantics | **Done locally** | Lifecycle sleeps/waits; 5 tests prove no step replay across advances, duplicate start returns existing, duplicate resume is `NotFound`, 7-day timeout escalates; delivery job is idempotent on retry and sends `Idempotency-Key: delivery:{id}`. Deterministic kill-9 probe: effect row written, worker SIGKILLed, 60s lease expired, workflow resumed and completed with **one** effect row and key `{run_id}:record external effect`. Still need a provider-level duplicate check against Resend |
 | E4 | 10k fan-out | **Done locally** | 10,003 deliveries, 0 failures. Database queue: prepare+enqueue **736 ms**, send **91.09 s** (~110/s). Redis: **642 ms**, send **58.33 s** at concurrency 1 (~172/s), **9.22 s** at concurrency 4 (~1,086/s), **7.90 s** at concurrency 8 (~1,266/s). Still need SQS/Cloud and per-delivery p95 |
-| E5 | Realtime | **Done locally** | `reverb` feature + local server; public `status-page.{team_id}` and private `team.{team}.incidents` channels; broadcast test + real `ws` client received `IncidentUpdated`; **1,000 concurrent subscribers in 1.39s**, 0 failures, Reverb RSS 10 MB → 36 MB. Still need Inertia live props, reconnect-after-deploy, and SSE comparison |
+| E5 | Realtime | **Done locally + Stratus preview** | `reverb` feature + local server; public `status-page.{team_id}` and private `team.{team}.incidents` channels; broadcast test + real WebSocket client received `IncidentUpdated`; **1,000 concurrent subscribers in 1.39s**, 0 failures, Reverb RSS 10 MB → 36 MB. Loop 5/6: Inertia live prop with reconnect refresh on managed Reverb; runtime `window.__SIREN_REVERB__` from `REVERB_*` env (Stratus Vite build had `key: void 0`); preview Reverb connect 696ms, subscribe 942ms. Stratus preview deploy kept the managed Reverb connection up; SSE `/events` is buffered by the Stratus gateway (0 bytes/17s) while local direct SSE works (~4s poll vs ~0.75s Reverb) |
 | E6 | Search | **Done locally** | pgvector + HNSW on `incidents.embedding`; keyword/semantic/hybrid over 10,000 incidents: **94.6 ms / 23.5 ms / 156.4 ms**; tenant-scoped filter test passes; import 10k in 53.47s. Uses a deterministic local bag-of-words embedder, so relevance quality is not validated yet |
 | E7 | Deploy/observe | **Not started** | Needs Laravel Cloud preview env, `/up`, OTLP, scale-to-zero |
 | E8 | Upgrade cost | **Done** | Upgraded `0.1.4` → `0.2.0` (`migrations!`) and `0.2.0` → `0.4.0` (`Transaction`, `RequestGuard` `&mut Request`); all 93 tests and clippy green |
@@ -327,9 +327,9 @@ laravel queue:work --queue=notifications,default --stop-when-empty
 - [x] Add a private channel for the responder console with membership authorization.
 - [x] Verify a real WebSocket client receives `IncidentUpdated`.
 - [x] Test 1,000 concurrent connections; measure connection time and memory.
-- [ ] Test reconnect after deploy.
-- [ ] Wire a live prop into the Inertia console.
-- [ ] Compare SSE (`EventStream`) with Reverb.
+- [x] Test reconnect after deploy (managed Reverb connection stayed up across preview deployment 33; local SSE reconnect catch-up in tests).
+- [x] Wire a live prop into the Inertia console (runtime Reverb config from `window.__SIREN_REVERB__`; Inertia 3.11 refreshes live props on reconnect).
+- [x] Compare SSE (`EventStream`) with Reverb (local: Reverb push ~0.75s vs SSE ~4s poll; Stratus preview: Reverb connect 696ms/subscribe 942ms, SSE buffered by gateway 0 bytes/17s).
 
 ### E6 — Search
 
