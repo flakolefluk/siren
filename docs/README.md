@@ -27,6 +27,7 @@ If Laravel Rust can carry Siren, it can carry most of our future product surface
 | [`phase-0-checklist.md`](phase-0-checklist.md) | Live execution checklist and the evidence collected so far |
 | [`phase-0-report.md`](phase-0-report.md) | Phase 0 Fit Report and the Conditional Go verdict |
 | [`mvp-checklist.md`](mvp-checklist.md) | Live MVP build tracker |
+| [`release-notes.md`](release-notes.md) | Tagged release notes, highlights, verification, and limitations |
 | [`07-verification-log.md`](07-verification-log.md) | Per-loop verification record |
 | [`08-current-state.md`](08-current-state.md) | Current handoff, resume checklist, next loop candidates, gotchas |
 | [`09-session-performance.md`](09-session-performance.md) | Context budget and session hygiene for loops |

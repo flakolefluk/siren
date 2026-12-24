@@ -189,4 +189,4 @@ needed, commits, updates the handoff, and stops.
 - Search keeps a deterministic local embedder by default; `EMBEDDING_PROVIDER=opencode-go` uses OpenCode Go `text-embedding-3-small` via `OPENCODE_API_KEY`. The 12-incident/20-query relevance harness runs in tests and via `spike:search-relevance` (live OpenCode Go: keyword 0.55, semantic 1.00, hybrid 1.00 recall@3); real query embeddings add external API latency (~0.6 s/query from local dev).
 - `laravel-rust 0.4.0` is beta; pin it and expect breaking changes.
 
-See [`docs/mvp-checklist.md`](docs/mvp-checklist.md) for MVP status and [`docs/08-current-state.md`](docs/08-current-state.md) for the next loop candidates and live environment.
+See [`docs/release-notes.md`](docs/release-notes.md) for the v0.1.0 release, [`docs/mvp-checklist.md`](docs/mvp-checklist.md) for MVP status, and [`docs/08-current-state.md`](docs/08-current-state.md) for the next loop candidates and live environment.
